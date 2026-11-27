@@ -1,0 +1,19 @@
+Feature SHOP: Lint errors on purpose
+  Each problem below has a code in the expected output.
+
+Rule R1: A cart should hold items
+  Example SHOP-CART-001 [api]: Hedging and no Then
+    Given an empty cart
+    When the shopper adds 1 item
+
+  Example SHOP-CART-001 [web]: Duplicate ID and unknown layer
+    Given an empty cart
+    Then the cart has <count> items
+
+  Examples SHOP-CART-002 [unit]: Bad table
+    Given a cart with <items> items
+    Then the total is <total>
+    | id | items | total | spare |
+    | A  | 1     | $6    | x     |
+
+Rule R2: Nobody checks this rule

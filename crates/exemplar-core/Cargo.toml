@@ -1,0 +1,16 @@
+[package]
+name = "exemplar-core"
+description = "Parser, linter, generator and gate for Exemplar behavior specs"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+regex.workspace = true
+toml.workspace = true
+globset.workspace = true
+walkdir.workspace = true
+roxmltree.workspace = true

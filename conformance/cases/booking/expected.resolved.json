@@ -1,0 +1,1976 @@
+[
+  {
+    "id": "PICK-SEAT-001",
+    "hash": "4feb",
+    "feature": "PICK",
+    "spec_path": "input.exemplar",
+    "rule_id": "R1",
+    "rule_text": "An active booking holds one seat, and a slot never has more active bookings than seats",
+    "title": "Booking the last seat",
+    "layers": [
+      "api"
+    ],
+    "steps": [
+      {
+        "keyword": "Given",
+        "text": "the 10:00 slot tomorrow has 2 seats and 1 active booking",
+        "values": [
+          {
+            "type": "time",
+            "value": "10:00"
+          },
+          {
+            "type": "number",
+            "value": 2.0
+          },
+          {
+            "type": "number",
+            "value": 1.0
+          }
+        ]
+      },
+      {
+        "keyword": "When",
+        "text": "a parent books the 10:00 slot tomorrow",
+        "values": [
+          {
+            "type": "time",
+            "value": "10:00"
+          }
+        ]
+      },
+      {
+        "keyword": "Then",
+        "text": "the booking is pending",
+        "values": []
+      },
+      {
+        "keyword": "And",
+        "text": "the 10:00 slot tomorrow has 0 seats left",
+        "values": [
+          {
+            "type": "time",
+            "value": "10:00"
+          },
+          {
+            "type": "number",
+            "value": 0.0
+          }
+        ]
+      }
+    ],
+    "rows": null
+  },
+  {
+    "id": "PICK-SEAT-002",
+    "hash": "e9a3",
+    "feature": "PICK",
+    "spec_path": "input.exemplar",
+    "rule_id": "R1",
+    "rule_text": "An active booking holds one seat, and a slot never has more active bookings than seats",
+    "title": "A full slot is refused as full",
+    "layers": [
+      "api"
+    ],
+    "steps": [
+      {
+        "keyword": "Given",
+        "text": "the 10:00 slot tomorrow has 2 seats and 2 active bookings",
+        "values": [
+          {
+            "type": "time",
+            "value": "10:00"
+          },
+          {
+            "type": "number",
+            "value": 2.0
+          },
+          {
+            "type": "number",
+            "value": 2.0
+          }
+        ]
+      },
+      {
+        "keyword": "When",
+        "text": "a parent books the 10:00 slot tomorrow",
+        "values": [
+          {
+            "type": "time",
+            "value": "10:00"
+          }
+        ]
+      },
+      {
+        "keyword": "Then",
+        "text": "the booking is refused with \"That time just filled up. Pick another one.\"",
+        "values": [
+          {
+            "type": "string",
+            "value": "That time just filled up. Pick another one."
+          }
+        ]
+      }
+    ],
+    "rows": null
+  },
+  {
+    "id": "PICK-SEAT-003",
+    "hash": "1ca9",
+    "feature": "PICK",
+    "spec_path": "input.exemplar",
+    "rule_id": "R1",
+    "rule_text": "An active booking holds one seat, and a slot never has more active bookings than seats",
+    "title": "Two parents race for the last seat",
+    "layers": [
+      "api"
+    ],
+    "steps": [
+      {
+        "keyword": "Given",
+        "text": "the 10:00 slot tomorrow has 2 seats and 1 active booking",
+        "values": [
+          {
+            "type": "time",
+            "value": "10:00"
+          },
+          {
+            "type": "number",
+            "value": 2.0
+          },
+          {
+            "type": "number",
+            "value": 1.0
+          }
+        ]
+      },
+      {
+        "keyword": "When",
+        "text": "two parents book the 10:00 slot tomorrow at the same moment",
+        "values": [
+          {
+            "type": "time",
+            "value": "10:00"
+          }
+        ]
+      },
+      {
+        "keyword": "Then",
+        "text": "exactly 1 of the 2 bookings is pending",
+        "values": [
+          {
+            "type": "number",
+            "value": 1.0
+          },
+          {
+            "type": "number",
+            "value": 2.0
+          }
+        ]
+      }
+    ],
+    "rows": null
+  },
+  {
+    "id": "PICK-LEAD-001",
+    "hash": "198c",
+    "feature": "PICK",
+    "spec_path": "input.exemplar",
+    "rule_id": "R2",
+    "rule_text": "A slot is bookable only if it starts at least the lead time after troop time now",
+    "title": "A 2-hour lead time on Monday 2026-03-02",
+    "layers": [
+      "unit"
+    ],
+    "steps": [
+      {
+        "keyword": "Given",
+        "text": "pickup hours on Mondays from 09:00 to 20:00 with 60-minute slots",
+        "values": [
+          {
+            "type": "time",
+            "value": "09:00"
+          },
+          {
+            "type": "time",
+            "value": "20:00"
+          },
+          {
+            "type": "number",
+            "value": 60.0
+          }
+        ]
+      },
+      {
+        "keyword": "And",
+        "text": "a lead time of 2 hours",
+        "values": [
+          {
+            "type": "number",
+            "value": 2.0
+          }
+        ]
+      },
+      {
+        "keyword": "And",
+        "text": "troop time now is <now> on 2026-03-02",
+        "values": [
+          {
+            "type": "date",
+            "value": "2026-03-02"
+          }
+        ]
+      },
+      {
+        "keyword": "When",
+        "text": "the slots for 2026-03-02 are listed",
+        "values": [
+          {
+            "type": "date",
+            "value": "2026-03-02"
+          }
+        ]
+      },
+      {
+        "keyword": "Then",
+        "text": "the <slot> slot is <bookable>",
+        "values": []
+      }
+    ],
+    "rows": [
+      {
+        "id": "a",
+        "values": [
+          [
+            "now",
+            {
+              "type": "time",
+              "value": "15:30"
+            }
+          ],
+          [
+            "slot",
+            {
+              "type": "time",
+              "value": "17:00"
+            }
+          ],
+          [
+            "bookable",
+            {
+              "type": "string",
+              "value": "hidden"
+            }
+          ]
+        ],
+        "steps": [
+          {
+            "keyword": "Given",
+            "text": "pickup hours on Mondays from 09:00 to 20:00 with 60-minute slots",
+            "values": [
+              {
+                "type": "time",
+                "value": "09:00"
+              },
+              {
+                "type": "time",
+                "value": "20:00"
+              },
+              {
+                "type": "number",
+                "value": 60.0
+              }
+            ]
+          },
+          {
+            "keyword": "And",
+            "text": "a lead time of 2 hours",
+            "values": [
+              {
+                "type": "number",
+                "value": 2.0
+              }
+            ]
+          },
+          {
+            "keyword": "And",
+            "text": "troop time now is 15:30 on 2026-03-02",
+            "values": [
+              {
+                "type": "time",
+                "value": "15:30"
+              },
+              {
+                "type": "date",
+                "value": "2026-03-02"
+              }
+            ]
+          },
+          {
+            "keyword": "When",
+            "text": "the slots for 2026-03-02 are listed",
+            "values": [
+              {
+                "type": "date",
+                "value": "2026-03-02"
+              }
+            ]
+          },
+          {
+            "keyword": "Then",
+            "text": "the 17:00 slot is hidden",
+            "values": [
+              {
+                "type": "time",
+                "value": "17:00"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "b",
+        "values": [
+          [
+            "now",
+            {
+              "type": "time",
+              "value": "15:30"
+            }
+          ],
+          [
+            "slot",
+            {
+              "type": "time",
+              "value": "18:00"
+            }
+          ],
+          [
+            "bookable",
+            {
+              "type": "string",
+              "value": "offered"
+            }
+          ]
+        ],
+        "steps": [
+          {
+            "keyword": "Given",
+            "text": "pickup hours on Mondays from 09:00 to 20:00 with 60-minute slots",
+            "values": [
+              {
+                "type": "time",
+                "value": "09:00"
+              },
+              {
+                "type": "time",
+                "value": "20:00"
+              },
+              {
+                "type": "number",
+                "value": 60.0
+              }
+            ]
+          },
+          {
+            "keyword": "And",
+            "text": "a lead time of 2 hours",
+            "values": [
+              {
+                "type": "number",
+                "value": 2.0
+              }
+            ]
+          },
+          {
+            "keyword": "And",
+            "text": "troop time now is 15:30 on 2026-03-02",
+            "values": [
+              {
+                "type": "time",
+                "value": "15:30"
+              },
+              {
+                "type": "date",
+                "value": "2026-03-02"
+              }
+            ]
+          },
+          {
+            "keyword": "When",
+            "text": "the slots for 2026-03-02 are listed",
+            "values": [
+              {
+                "type": "date",
+                "value": "2026-03-02"
+              }
+            ]
+          },
+          {
+            "keyword": "Then",
+            "text": "the 18:00 slot is offered",
+            "values": [
+              {
+                "type": "time",
+                "value": "18:00"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "c",
+        "values": [
+          [
+            "now",
+            {
+              "type": "time",
+              "value": "16:00"
+            }
+          ],
+          [
+            "slot",
+            {
+              "type": "time",
+              "value": "18:00"
+            }
+          ],
+          [
+            "bookable",
+            {
+              "type": "string",
+              "value": "offered"
+            }
+          ]
+        ],
+        "steps": [
+          {
+            "keyword": "Given",
+            "text": "pickup hours on Mondays from 09:00 to 20:00 with 60-minute slots",
+            "values": [
+              {
+                "type": "time",
+                "value": "09:00"
+              },
+              {
+                "type": "time",
+                "value": "20:00"
+              },
+              {
+                "type": "number",
+                "value": 60.0
+              }
+            ]
+          },
+          {
+            "keyword": "And",
+            "text": "a lead time of 2 hours",
+            "values": [
+              {
+                "type": "number",
+                "value": 2.0
+              }
+            ]
+          },
+          {
+            "keyword": "And",
+            "text": "troop time now is 16:00 on 2026-03-02",
+            "values": [
+              {
+                "type": "time",
+                "value": "16:00"
+              },
+              {
+                "type": "date",
+                "value": "2026-03-02"
+              }
+            ]
+          },
+          {
+            "keyword": "When",
+            "text": "the slots for 2026-03-02 are listed",
+            "values": [
+              {
+                "type": "date",
+                "value": "2026-03-02"
+              }
+            ]
+          },
+          {
+            "keyword": "Then",
+            "text": "the 18:00 slot is offered",
+            "values": [
+              {
+                "type": "time",
+                "value": "18:00"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "d",
+        "values": [
+          [
+            "now",
+            {
+              "type": "time",
+              "value": "16:01"
+            }
+          ],
+          [
+            "slot",
+            {
+              "type": "time",
+              "value": "18:00"
+            }
+          ],
+          [
+            "bookable",
+            {
+              "type": "string",
+              "value": "hidden"
+            }
+          ]
+        ],
+        "steps": [
+          {
+            "keyword": "Given",
+            "text": "pickup hours on Mondays from 09:00 to 20:00 with 60-minute slots",
+            "values": [
+              {
+                "type": "time",
+                "value": "09:00"
+              },
+              {
+                "type": "time",
+                "value": "20:00"
+              },
+              {
+                "type": "number",
+                "value": 60.0
+              }
+            ]
+          },
+          {
+            "keyword": "And",
+            "text": "a lead time of 2 hours",
+            "values": [
+              {
+                "type": "number",
+                "value": 2.0
+              }
+            ]
+          },
+          {
+            "keyword": "And",
+            "text": "troop time now is 16:01 on 2026-03-02",
+            "values": [
+              {
+                "type": "time",
+                "value": "16:01"
+              },
+              {
+                "type": "date",
+                "value": "2026-03-02"
+              }
+            ]
+          },
+          {
+            "keyword": "When",
+            "text": "the slots for 2026-03-02 are listed",
+            "values": [
+              {
+                "type": "date",
+                "value": "2026-03-02"
+              }
+            ]
+          },
+          {
+            "keyword": "Then",
+            "text": "the 18:00 slot is hidden",
+            "values": [
+              {
+                "type": "time",
+                "value": "18:00"
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "PICK-LEAD-002",
+    "hash": "b0d5",
+    "feature": "PICK",
+    "spec_path": "input.exemplar",
+    "rule_id": "R2",
+    "rule_text": "A slot is bookable only if it starts at least the lead time after troop time now",
+    "title": "A device clock can't move the lead time",
+    "layers": [
+      "api"
+    ],
+    "steps": [
+      {
+        "keyword": "Given",
+        "text": "the troop is in \"America/Los_Angeles\"",
+        "values": [
+          {
+            "type": "string",
+            "value": "America/Los_Angeles"
+          }
+        ]
+      },
+      {
+        "keyword": "And",
+        "text": "troop time now is 15:30 on 2026-03-02",
+        "values": [
+          {
+            "type": "time",
+            "value": "15:30"
+          },
+          {
+            "type": "date",
+            "value": "2026-03-02"
+          }
+        ]
+      },
+      {
+        "keyword": "And",
+        "text": "the parent's device reports 00:00 on 2026-03-02",
+        "values": [
+          {
+            "type": "time",
+            "value": "00:00"
+          },
+          {
+            "type": "date",
+            "value": "2026-03-02"
+          }
+        ]
+      },
+      {
+        "keyword": "When",
+        "text": "a parent books the 16:00 slot on 2026-03-02",
+        "values": [
+          {
+            "type": "time",
+            "value": "16:00"
+          },
+          {
+            "type": "date",
+            "value": "2026-03-02"
+          }
+        ]
+      },
+      {
+        "keyword": "Then",
+        "text": "the booking is refused",
+        "values": []
+      }
+    ],
+    "rows": null
+  },
+  {
+    "id": "PICK-HOURS-001",
+    "hash": "c89e",
+    "feature": "PICK",
+    "spec_path": "input.exemplar",
+    "rule_id": "R3",
+    "rule_text": "Only the troop's pickup hours are bookable: weekly hours, minus closed days, with custom days replacing the weekly hours",
+    "title": "Which days have slots",
+    "layers": [
+      "unit"
+    ],
+    "steps": [
+      {
+        "keyword": "Given",
+        "text": "pickup hours on Mondays from 09:00 to 11:00 with 60-minute slots",
+        "values": [
+          {
+            "type": "time",
+            "value": "09:00"
+          },
+          {
+            "type": "time",
+            "value": "11:00"
+          },
+          {
+            "type": "number",
+            "value": 60.0
+          }
+        ]
+      },
+      {
+        "keyword": "And",
+        "text": "2026-03-09 is closed",
+        "values": [
+          {
+            "type": "date",
+            "value": "2026-03-09"
+          }
+        ]
+      },
+      {
+        "keyword": "And",
+        "text": "2026-03-16 has custom hours from 13:00 to 14:00",
+        "values": [
+          {
+            "type": "date",
+            "value": "2026-03-16"
+          },
+          {
+            "type": "time",
+            "value": "13:00"
+          },
+          {
+            "type": "time",
+            "value": "14:00"
+          }
+        ]
+      },
+      {
+        "keyword": "When",
+        "text": "the slots from 2026-03-02 to 2026-03-16 are listed",
+        "values": [
+          {
+            "type": "date",
+            "value": "2026-03-02"
+          },
+          {
+            "type": "date",
+            "value": "2026-03-16"
+          }
+        ]
+      },
+      {
+        "keyword": "Then",
+        "text": "<date> has the slots <slots>",
+        "values": []
+      }
+    ],
+    "rows": [
+      {
+        "id": "a",
+        "values": [
+          [
+            "date",
+            {
+              "type": "date",
+              "value": "2026-03-02"
+            }
+          ],
+          [
+            "slots",
+            {
+              "type": "string",
+              "value": "09:00, 10:00"
+            }
+          ]
+        ],
+        "steps": [
+          {
+            "keyword": "Given",
+            "text": "pickup hours on Mondays from 09:00 to 11:00 with 60-minute slots",
+            "values": [
+              {
+                "type": "time",
+                "value": "09:00"
+              },
+              {
+                "type": "time",
+                "value": "11:00"
+              },
+              {
+                "type": "number",
+                "value": 60.0
+              }
+            ]
+          },
+          {
+            "keyword": "And",
+            "text": "2026-03-09 is closed",
+            "values": [
+              {
+                "type": "date",
+                "value": "2026-03-09"
+              }
+            ]
+          },
+          {
+            "keyword": "And",
+            "text": "2026-03-16 has custom hours from 13:00 to 14:00",
+            "values": [
+              {
+                "type": "date",
+                "value": "2026-03-16"
+              },
+              {
+                "type": "time",
+                "value": "13:00"
+              },
+              {
+                "type": "time",
+                "value": "14:00"
+              }
+            ]
+          },
+          {
+            "keyword": "When",
+            "text": "the slots from 2026-03-02 to 2026-03-16 are listed",
+            "values": [
+              {
+                "type": "date",
+                "value": "2026-03-02"
+              },
+              {
+                "type": "date",
+                "value": "2026-03-16"
+              }
+            ]
+          },
+          {
+            "keyword": "Then",
+            "text": "2026-03-02 has the slots 09:00, 10:00",
+            "values": [
+              {
+                "type": "date",
+                "value": "2026-03-02"
+              },
+              {
+                "type": "time",
+                "value": "09:00"
+              },
+              {
+                "type": "time",
+                "value": "10:00"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "b",
+        "values": [
+          [
+            "date",
+            {
+              "type": "date",
+              "value": "2026-03-03"
+            }
+          ],
+          [
+            "slots",
+            {
+              "type": "string",
+              "value": "none"
+            }
+          ]
+        ],
+        "steps": [
+          {
+            "keyword": "Given",
+            "text": "pickup hours on Mondays from 09:00 to 11:00 with 60-minute slots",
+            "values": [
+              {
+                "type": "time",
+                "value": "09:00"
+              },
+              {
+                "type": "time",
+                "value": "11:00"
+              },
+              {
+                "type": "number",
+                "value": 60.0
+              }
+            ]
+          },
+          {
+            "keyword": "And",
+            "text": "2026-03-09 is closed",
+            "values": [
+              {
+                "type": "date",
+                "value": "2026-03-09"
+              }
+            ]
+          },
+          {
+            "keyword": "And",
+            "text": "2026-03-16 has custom hours from 13:00 to 14:00",
+            "values": [
+              {
+                "type": "date",
+                "value": "2026-03-16"
+              },
+              {
+                "type": "time",
+                "value": "13:00"
+              },
+              {
+                "type": "time",
+                "value": "14:00"
+              }
+            ]
+          },
+          {
+            "keyword": "When",
+            "text": "the slots from 2026-03-02 to 2026-03-16 are listed",
+            "values": [
+              {
+                "type": "date",
+                "value": "2026-03-02"
+              },
+              {
+                "type": "date",
+                "value": "2026-03-16"
+              }
+            ]
+          },
+          {
+            "keyword": "Then",
+            "text": "2026-03-03 has the slots none",
+            "values": [
+              {
+                "type": "date",
+                "value": "2026-03-03"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "c",
+        "values": [
+          [
+            "date",
+            {
+              "type": "date",
+              "value": "2026-03-09"
+            }
+          ],
+          [
+            "slots",
+            {
+              "type": "string",
+              "value": "none"
+            }
+          ]
+        ],
+        "steps": [
+          {
+            "keyword": "Given",
+            "text": "pickup hours on Mondays from 09:00 to 11:00 with 60-minute slots",
+            "values": [
+              {
+                "type": "time",
+                "value": "09:00"
+              },
+              {
+                "type": "time",
+                "value": "11:00"
+              },
+              {
+                "type": "number",
+                "value": 60.0
+              }
+            ]
+          },
+          {
+            "keyword": "And",
+            "text": "2026-03-09 is closed",
+            "values": [
+              {
+                "type": "date",
+                "value": "2026-03-09"
+              }
+            ]
+          },
+          {
+            "keyword": "And",
+            "text": "2026-03-16 has custom hours from 13:00 to 14:00",
+            "values": [
+              {
+                "type": "date",
+                "value": "2026-03-16"
+              },
+              {
+                "type": "time",
+                "value": "13:00"
+              },
+              {
+                "type": "time",
+                "value": "14:00"
+              }
+            ]
+          },
+          {
+            "keyword": "When",
+            "text": "the slots from 2026-03-02 to 2026-03-16 are listed",
+            "values": [
+              {
+                "type": "date",
+                "value": "2026-03-02"
+              },
+              {
+                "type": "date",
+                "value": "2026-03-16"
+              }
+            ]
+          },
+          {
+            "keyword": "Then",
+            "text": "2026-03-09 has the slots none",
+            "values": [
+              {
+                "type": "date",
+                "value": "2026-03-09"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "d",
+        "values": [
+          [
+            "date",
+            {
+              "type": "date",
+              "value": "2026-03-16"
+            }
+          ],
+          [
+            "slots",
+            {
+              "type": "time",
+              "value": "13:00"
+            }
+          ]
+        ],
+        "steps": [
+          {
+            "keyword": "Given",
+            "text": "pickup hours on Mondays from 09:00 to 11:00 with 60-minute slots",
+            "values": [
+              {
+                "type": "time",
+                "value": "09:00"
+              },
+              {
+                "type": "time",
+                "value": "11:00"
+              },
+              {
+                "type": "number",
+                "value": 60.0
+              }
+            ]
+          },
+          {
+            "keyword": "And",
+            "text": "2026-03-09 is closed",
+            "values": [
+              {
+                "type": "date",
+                "value": "2026-03-09"
+              }
+            ]
+          },
+          {
+            "keyword": "And",
+            "text": "2026-03-16 has custom hours from 13:00 to 14:00",
+            "values": [
+              {
+                "type": "date",
+                "value": "2026-03-16"
+              },
+              {
+                "type": "time",
+                "value": "13:00"
+              },
+              {
+                "type": "time",
+                "value": "14:00"
+              }
+            ]
+          },
+          {
+            "keyword": "When",
+            "text": "the slots from 2026-03-02 to 2026-03-16 are listed",
+            "values": [
+              {
+                "type": "date",
+                "value": "2026-03-02"
+              },
+              {
+                "type": "date",
+                "value": "2026-03-16"
+              }
+            ]
+          },
+          {
+            "keyword": "Then",
+            "text": "2026-03-16 has the slots 13:00",
+            "values": [
+              {
+                "type": "date",
+                "value": "2026-03-16"
+              },
+              {
+                "type": "time",
+                "value": "13:00"
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "PICK-INV-001",
+    "hash": "0f59",
+    "feature": "PICK",
+    "spec_path": "input.exemplar",
+    "rule_id": "R4",
+    "rule_text": "A booking reserves its cookies: on-hand inventory drops by each quantity booked, even below zero",
+    "title": "Booking reserves cookies",
+    "layers": [
+      "api"
+    ],
+    "steps": [
+      {
+        "keyword": "Given",
+        "text": "the troop has 50 Thin Mints on hand",
+        "values": [
+          {
+            "type": "number",
+            "value": 50.0
+          }
+        ]
+      },
+      {
+        "keyword": "When",
+        "text": "a parent books 3 Thin Mints",
+        "values": [
+          {
+            "type": "number",
+            "value": 3.0
+          }
+        ]
+      },
+      {
+        "keyword": "Then",
+        "text": "the troop has 47 Thin Mints on hand",
+        "values": [
+          {
+            "type": "number",
+            "value": 47.0
+          }
+        ]
+      }
+    ],
+    "rows": null
+  },
+  {
+    "id": "PICK-INV-002",
+    "hash": "0cbd",
+    "feature": "PICK",
+    "spec_path": "input.exemplar",
+    "rule_id": "R4",
+    "rule_text": "A booking reserves its cookies: on-hand inventory drops by each quantity booked, even below zero",
+    "title": "Booking more than the troop has",
+    "layers": [
+      "api"
+    ],
+    "steps": [
+      {
+        "keyword": "Given",
+        "text": "the troop has 20 Samoas on hand",
+        "values": [
+          {
+            "type": "number",
+            "value": 20.0
+          }
+        ]
+      },
+      {
+        "keyword": "When",
+        "text": "a parent books 21 Samoas",
+        "values": [
+          {
+            "type": "number",
+            "value": 21.0
+          }
+        ]
+      },
+      {
+        "keyword": "Then",
+        "text": "the booking is pending",
+        "values": []
+      },
+      {
+        "keyword": "And",
+        "text": "the troop has -1 Samoas on hand",
+        "values": [
+          {
+            "type": "number",
+            "value": -1.0
+          }
+        ]
+      }
+    ],
+    "rows": null
+  },
+  {
+    "id": "PICK-INV-003",
+    "hash": "a5fd",
+    "feature": "PICK",
+    "spec_path": "input.exemplar",
+    "rule_id": "R4",
+    "rule_text": "A booking reserves its cookies: on-hand inventory drops by each quantity booked, even below zero",
+    "title": "The form warns about a short troop and still books",
+    "layers": [
+      "ui"
+    ],
+    "steps": [
+      {
+        "keyword": "Given",
+        "text": "the troop has 5 Samoas on hand",
+        "values": [
+          {
+            "type": "number",
+            "value": 5.0
+          }
+        ]
+      },
+      {
+        "keyword": "When",
+        "text": "a parent picks 6 Samoas",
+        "values": [
+          {
+            "type": "number",
+            "value": 6.0
+          }
+        ]
+      },
+      {
+        "keyword": "Then",
+        "text": "the parent sees \"Only 5 on hand, so the troop may be short\"",
+        "values": [
+          {
+            "type": "string",
+            "value": "Only 5 on hand, so the troop may be short"
+          }
+        ]
+      },
+      {
+        "keyword": "And",
+        "text": "the parent can book the pickup",
+        "values": []
+      }
+    ],
+    "rows": null
+  },
+  {
+    "id": "PICK-INV-004",
+    "hash": "6ab1",
+    "feature": "PICK",
+    "spec_path": "input.exemplar",
+    "rule_id": "R4",
+    "rule_text": "A booking reserves its cookies: on-hand inventory drops by each quantity booked, even below zero",
+    "title": "Cancelling returns the cookies",
+    "layers": [
+      "api"
+    ],
+    "steps": [
+      {
+        "keyword": "Given",
+        "text": "the troop has 50 Thin Mints on hand",
+        "values": [
+          {
+            "type": "number",
+            "value": 50.0
+          }
+        ]
+      },
+      {
+        "keyword": "And",
+        "text": "a pending booking for 3 Thin Mints",
+        "values": [
+          {
+            "type": "number",
+            "value": 3.0
+          }
+        ]
+      },
+      {
+        "keyword": "When",
+        "text": "the parent cancels the booking",
+        "values": []
+      },
+      {
+        "keyword": "Then",
+        "text": "the troop has 50 Thin Mints on hand",
+        "values": [
+          {
+            "type": "number",
+            "value": 50.0
+          }
+        ]
+      }
+    ],
+    "rows": null
+  },
+  {
+    "id": "PICK-BOX-001",
+    "hash": "3eb2",
+    "feature": "PICK",
+    "spec_path": "input.exemplar",
+    "rule_id": "R5",
+    "rule_text": "The server counts the boxes: a booking's total is the sum of its quantities",
+    "title": "A wrong total from the device is ignored",
+    "layers": [
+      "api"
+    ],
+    "steps": [
+      {
+        "keyword": "Given",
+        "text": "a parent's device sends a total of 1 box",
+        "values": [
+          {
+            "type": "number",
+            "value": 1.0
+          }
+        ]
+      },
+      {
+        "keyword": "When",
+        "text": "the parent books 4 Samoas",
+        "values": [
+          {
+            "type": "number",
+            "value": 4.0
+          }
+        ]
+      },
+      {
+        "keyword": "Then",
+        "text": "the booking's total is 4 boxes",
+        "values": [
+          {
+            "type": "number",
+            "value": 4.0
+          }
+        ]
+      }
+    ],
+    "rows": null
+  },
+  {
+    "id": "PICK-MAIL-001",
+    "hash": "6d9a",
+    "feature": "PICK",
+    "spec_path": "input.exemplar",
+    "rule_id": "R6",
+    "rule_text": "The confirmation goes to the email typed, else to the email on file for the chosen volunteer when the names match",
+    "title": "Who gets the confirmation",
+    "layers": [
+      "api"
+    ],
+    "steps": [
+      {
+        "keyword": "Given",
+        "text": "volunteer \"Pat Parent\" has the email on file \"pat@example.com\"",
+        "values": [
+          {
+            "type": "string",
+            "value": "Pat Parent"
+          },
+          {
+            "type": "string",
+            "value": "pat@example.com"
+          }
+        ]
+      },
+      {
+        "keyword": "When",
+        "text": "a parent picks volunteer \"Pat Parent\", gives the name <name> and types the email <typed>",
+        "values": [
+          {
+            "type": "string",
+            "value": "Pat Parent"
+          }
+        ]
+      },
+      {
+        "keyword": "Then",
+        "text": "the confirmation goes to <recipient>",
+        "values": []
+      },
+      {
+        "keyword": "And",
+        "text": "the response contains no email the parent didn't type",
+        "values": []
+      }
+    ],
+    "rows": [
+      {
+        "id": "a",
+        "values": [
+          [
+            "name",
+            {
+              "type": "string",
+              "value": "Pat Parent"
+            }
+          ],
+          [
+            "typed",
+            {
+              "type": "string",
+              "value": ""
+            }
+          ],
+          [
+            "recipient",
+            {
+              "type": "string",
+              "value": "pat@example.com"
+            }
+          ]
+        ],
+        "steps": [
+          {
+            "keyword": "Given",
+            "text": "volunteer \"Pat Parent\" has the email on file \"pat@example.com\"",
+            "values": [
+              {
+                "type": "string",
+                "value": "Pat Parent"
+              },
+              {
+                "type": "string",
+                "value": "pat@example.com"
+              }
+            ]
+          },
+          {
+            "keyword": "When",
+            "text": "a parent picks volunteer \"Pat Parent\", gives the name \"Pat Parent\" and types the email \"\"",
+            "values": [
+              {
+                "type": "string",
+                "value": "Pat Parent"
+              },
+              {
+                "type": "string",
+                "value": "Pat Parent"
+              },
+              {
+                "type": "string",
+                "value": ""
+              }
+            ]
+          },
+          {
+            "keyword": "Then",
+            "text": "the confirmation goes to \"pat@example.com\"",
+            "values": [
+              {
+                "type": "string",
+                "value": "pat@example.com"
+              }
+            ]
+          },
+          {
+            "keyword": "And",
+            "text": "the response contains no email the parent didn't type",
+            "values": []
+          }
+        ]
+      },
+      {
+        "id": "b",
+        "values": [
+          [
+            "name",
+            {
+              "type": "string",
+              "value": "Pat Parent"
+            }
+          ],
+          [
+            "typed",
+            {
+              "type": "string",
+              "value": "new@example.com"
+            }
+          ],
+          [
+            "recipient",
+            {
+              "type": "string",
+              "value": "new@example.com"
+            }
+          ]
+        ],
+        "steps": [
+          {
+            "keyword": "Given",
+            "text": "volunteer \"Pat Parent\" has the email on file \"pat@example.com\"",
+            "values": [
+              {
+                "type": "string",
+                "value": "Pat Parent"
+              },
+              {
+                "type": "string",
+                "value": "pat@example.com"
+              }
+            ]
+          },
+          {
+            "keyword": "When",
+            "text": "a parent picks volunteer \"Pat Parent\", gives the name \"Pat Parent\" and types the email \"new@example.com\"",
+            "values": [
+              {
+                "type": "string",
+                "value": "Pat Parent"
+              },
+              {
+                "type": "string",
+                "value": "Pat Parent"
+              },
+              {
+                "type": "string",
+                "value": "new@example.com"
+              }
+            ]
+          },
+          {
+            "keyword": "Then",
+            "text": "the confirmation goes to \"new@example.com\"",
+            "values": [
+              {
+                "type": "string",
+                "value": "new@example.com"
+              }
+            ]
+          },
+          {
+            "keyword": "And",
+            "text": "the response contains no email the parent didn't type",
+            "values": []
+          }
+        ]
+      },
+      {
+        "id": "c",
+        "values": [
+          [
+            "name",
+            {
+              "type": "string",
+              "value": "Someone Else"
+            }
+          ],
+          [
+            "typed",
+            {
+              "type": "string",
+              "value": ""
+            }
+          ],
+          [
+            "recipient",
+            {
+              "type": "string",
+              "value": "nobody"
+            }
+          ]
+        ],
+        "steps": [
+          {
+            "keyword": "Given",
+            "text": "volunteer \"Pat Parent\" has the email on file \"pat@example.com\"",
+            "values": [
+              {
+                "type": "string",
+                "value": "Pat Parent"
+              },
+              {
+                "type": "string",
+                "value": "pat@example.com"
+              }
+            ]
+          },
+          {
+            "keyword": "When",
+            "text": "a parent picks volunteer \"Pat Parent\", gives the name \"Someone Else\" and types the email \"\"",
+            "values": [
+              {
+                "type": "string",
+                "value": "Pat Parent"
+              },
+              {
+                "type": "string",
+                "value": "Someone Else"
+              },
+              {
+                "type": "string",
+                "value": ""
+              }
+            ]
+          },
+          {
+            "keyword": "Then",
+            "text": "the confirmation goes to nobody",
+            "values": []
+          },
+          {
+            "keyword": "And",
+            "text": "the response contains no email the parent didn't type",
+            "values": []
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "PICK-CHANGE-001",
+    "hash": "197c",
+    "feature": "PICK",
+    "spec_path": "input.exemplar",
+    "rule_id": "R7",
+    "rule_text": "Only an active booking can be changed or cancelled",
+    "title": "Changes by booking status",
+    "layers": [
+      "api"
+    ],
+    "steps": [
+      {
+        "keyword": "Given",
+        "text": "a booking that is <status>",
+        "values": []
+      },
+      {
+        "keyword": "When",
+        "text": "the parent <action>",
+        "values": []
+      },
+      {
+        "keyword": "Then",
+        "text": "the change is <outcome>",
+        "values": []
+      }
+    ],
+    "rows": [
+      {
+        "id": "a",
+        "values": [
+          [
+            "status",
+            {
+              "type": "string",
+              "value": "pending"
+            }
+          ],
+          [
+            "action",
+            {
+              "type": "string",
+              "value": "cancels it"
+            }
+          ],
+          [
+            "outcome",
+            {
+              "type": "string",
+              "value": "accepted"
+            }
+          ]
+        ],
+        "steps": [
+          {
+            "keyword": "Given",
+            "text": "a booking that is pending",
+            "values": []
+          },
+          {
+            "keyword": "When",
+            "text": "the parent \"cancels it\"",
+            "values": [
+              {
+                "type": "string",
+                "value": "cancels it"
+              }
+            ]
+          },
+          {
+            "keyword": "Then",
+            "text": "the change is accepted",
+            "values": []
+          }
+        ]
+      },
+      {
+        "id": "b",
+        "values": [
+          [
+            "status",
+            {
+              "type": "string",
+              "value": "cancelled"
+            }
+          ],
+          [
+            "action",
+            {
+              "type": "string",
+              "value": "cancels it"
+            }
+          ],
+          [
+            "outcome",
+            {
+              "type": "string",
+              "value": "refused"
+            }
+          ]
+        ],
+        "steps": [
+          {
+            "keyword": "Given",
+            "text": "a booking that is cancelled",
+            "values": []
+          },
+          {
+            "keyword": "When",
+            "text": "the parent \"cancels it\"",
+            "values": [
+              {
+                "type": "string",
+                "value": "cancels it"
+              }
+            ]
+          },
+          {
+            "keyword": "Then",
+            "text": "the change is refused",
+            "values": []
+          }
+        ]
+      },
+      {
+        "id": "c",
+        "values": [
+          [
+            "status",
+            {
+              "type": "string",
+              "value": "cancelled"
+            }
+          ],
+          [
+            "action",
+            {
+              "type": "string",
+              "value": "changes its cookies"
+            }
+          ],
+          [
+            "outcome",
+            {
+              "type": "string",
+              "value": "refused"
+            }
+          ]
+        ],
+        "steps": [
+          {
+            "keyword": "Given",
+            "text": "a booking that is cancelled",
+            "values": []
+          },
+          {
+            "keyword": "When",
+            "text": "the parent \"changes its cookies\"",
+            "values": [
+              {
+                "type": "string",
+                "value": "changes its cookies"
+              }
+            ]
+          },
+          {
+            "keyword": "Then",
+            "text": "the change is refused",
+            "values": []
+          }
+        ]
+      },
+      {
+        "id": "d",
+        "values": [
+          [
+            "status",
+            {
+              "type": "string",
+              "value": "completed"
+            }
+          ],
+          [
+            "action",
+            {
+              "type": "string",
+              "value": "changes its cookies"
+            }
+          ],
+          [
+            "outcome",
+            {
+              "type": "string",
+              "value": "refused"
+            }
+          ]
+        ],
+        "steps": [
+          {
+            "keyword": "Given",
+            "text": "a booking that is completed",
+            "values": []
+          },
+          {
+            "keyword": "When",
+            "text": "the parent \"changes its cookies\"",
+            "values": [
+              {
+                "type": "string",
+                "value": "changes its cookies"
+              }
+            ]
+          },
+          {
+            "keyword": "Then",
+            "text": "the change is refused",
+            "values": []
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "PICK-MOVE-001",
+    "hash": "97ff",
+    "feature": "PICK",
+    "spec_path": "input.exemplar",
+    "rule_id": "R8",
+    "rule_text": "Moving a booking follows R1 and R2 for the new slot, and a booking never counts against its own slot",
+    "title": "Changing cookies inside a full slot",
+    "layers": [
+      "api"
+    ],
+    "steps": [
+      {
+        "keyword": "Given",
+        "text": "the 10:00 slot tomorrow has 2 seats and 2 active bookings, one of them the parent's",
+        "values": [
+          {
+            "type": "time",
+            "value": "10:00"
+          },
+          {
+            "type": "number",
+            "value": 2.0
+          },
+          {
+            "type": "number",
+            "value": 2.0
+          }
+        ]
+      },
+      {
+        "keyword": "When",
+        "text": "the parent changes its cookies",
+        "values": []
+      },
+      {
+        "keyword": "Then",
+        "text": "the change is accepted",
+        "values": []
+      }
+    ],
+    "rows": null
+  },
+  {
+    "id": "PICK-MOVE-002",
+    "hash": "7004",
+    "feature": "PICK",
+    "spec_path": "input.exemplar",
+    "rule_id": "R8",
+    "rule_text": "Moving a booking follows R1 and R2 for the new slot, and a booking never counts against its own slot",
+    "title": "Moving into a full slot",
+    "layers": [
+      "api"
+    ],
+    "steps": [
+      {
+        "keyword": "Given",
+        "text": "the 11:00 slot tomorrow has 2 seats and 2 active bookings",
+        "values": [
+          {
+            "type": "time",
+            "value": "11:00"
+          },
+          {
+            "type": "number",
+            "value": 2.0
+          },
+          {
+            "type": "number",
+            "value": 2.0
+          }
+        ]
+      },
+      {
+        "keyword": "And",
+        "text": "the parent's booking is in the 10:00 slot tomorrow",
+        "values": [
+          {
+            "type": "time",
+            "value": "10:00"
+          }
+        ]
+      },
+      {
+        "keyword": "When",
+        "text": "the parent moves it to the 11:00 slot tomorrow",
+        "values": [
+          {
+            "type": "time",
+            "value": "11:00"
+          }
+        ]
+      },
+      {
+        "keyword": "Then",
+        "text": "the change is refused",
+        "values": []
+      },
+      {
+        "keyword": "And",
+        "text": "the booking is still in the 10:00 slot tomorrow",
+        "values": [
+          {
+            "type": "time",
+            "value": "10:00"
+          }
+        ]
+      }
+    ],
+    "rows": null
+  }
+]

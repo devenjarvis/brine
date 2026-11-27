@@ -1,0 +1,131 @@
+[
+  {
+    "id": "SHOP-CART-001",
+    "hash": "aca9",
+    "feature": "SHOP",
+    "spec_path": "input.exemplar",
+    "rule_id": "R1",
+    "rule_text": "A cart should hold items",
+    "title": "Hedging and no Then",
+    "layers": [
+      "api"
+    ],
+    "steps": [
+      {
+        "keyword": "Given",
+        "text": "an empty cart",
+        "values": []
+      },
+      {
+        "keyword": "When",
+        "text": "the shopper adds 1 item",
+        "values": [
+          {
+            "type": "number",
+            "value": 1.0
+          }
+        ]
+      }
+    ],
+    "rows": null
+  },
+  {
+    "id": "SHOP-CART-001",
+    "hash": "7137",
+    "feature": "SHOP",
+    "spec_path": "input.exemplar",
+    "rule_id": "R1",
+    "rule_text": "A cart should hold items",
+    "title": "Duplicate ID and unknown layer",
+    "layers": [
+      "web"
+    ],
+    "steps": [
+      {
+        "keyword": "Given",
+        "text": "an empty cart",
+        "values": []
+      },
+      {
+        "keyword": "Then",
+        "text": "the cart has <count> items",
+        "values": []
+      }
+    ],
+    "rows": null
+  },
+  {
+    "id": "SHOP-CART-002",
+    "hash": "63e4",
+    "feature": "SHOP",
+    "spec_path": "input.exemplar",
+    "rule_id": "R1",
+    "rule_text": "A cart should hold items",
+    "title": "Bad table",
+    "layers": [
+      "unit"
+    ],
+    "steps": [
+      {
+        "keyword": "Given",
+        "text": "a cart with <items> items",
+        "values": []
+      },
+      {
+        "keyword": "Then",
+        "text": "the total is <total>",
+        "values": []
+      }
+    ],
+    "rows": [
+      {
+        "id": "A",
+        "values": [
+          [
+            "items",
+            {
+              "type": "number",
+              "value": 1.0
+            }
+          ],
+          [
+            "total",
+            {
+              "type": "money",
+              "value": 600
+            }
+          ],
+          [
+            "spare",
+            {
+              "type": "string",
+              "value": "x"
+            }
+          ]
+        ],
+        "steps": [
+          {
+            "keyword": "Given",
+            "text": "a cart with 1 items",
+            "values": [
+              {
+                "type": "number",
+                "value": 1.0
+              }
+            ]
+          },
+          {
+            "keyword": "Then",
+            "text": "the total is $6",
+            "values": [
+              {
+                "type": "money",
+                "value": 600
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+]

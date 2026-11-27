@@ -1,0 +1,193 @@
+[
+  {
+    "id": "SHOP-TOTAL-007",
+    "hash": "49f7",
+    "feature": "SHOP",
+    "spec_path": "input.exemplar",
+    "rule_id": "R1",
+    "rule_text": "A cart total is the sum of its prices",
+    "title": "One item",
+    "layers": [
+      "unit"
+    ],
+    "steps": [
+      {
+        "keyword": "Given",
+        "text": "a cart with one $6 item",
+        "values": [
+          {
+            "type": "money",
+            "value": 600
+          }
+        ]
+      },
+      {
+        "keyword": "Then",
+        "text": "the total is $6.00",
+        "values": [
+          {
+            "type": "money",
+            "value": 600
+          }
+        ]
+      }
+    ],
+    "rows": null
+  },
+  {
+    "id": "SHOP-008",
+    "hash": "48fd",
+    "feature": "SHOP",
+    "spec_path": "input.exemplar",
+    "rule_id": "R1",
+    "rule_text": "A cart total is the sum of its prices",
+    "title": "Two items",
+    "layers": [
+      "unit"
+    ],
+    "steps": [
+      {
+        "keyword": "Given",
+        "text": "a cart with two $6 items",
+        "values": [
+          {
+            "type": "money",
+            "value": 600
+          }
+        ]
+      },
+      {
+        "keyword": "Then",
+        "text": "the total is $12.00",
+        "values": [
+          {
+            "type": "money",
+            "value": 1200
+          }
+        ]
+      }
+    ],
+    "rows": null
+  },
+  {
+    "id": "SHOP-009",
+    "hash": "1e5a",
+    "feature": "SHOP",
+    "spec_path": "input.exemplar",
+    "rule_id": "R1",
+    "rule_text": "A cart total is the sum of its prices",
+    "title": "Many items",
+    "layers": [
+      "unit"
+    ],
+    "steps": [
+      {
+        "keyword": "Given",
+        "text": "a cart with <n> items at $6",
+        "values": [
+          {
+            "type": "money",
+            "value": 600
+          }
+        ]
+      },
+      {
+        "keyword": "Then",
+        "text": "the total is <total>",
+        "values": []
+      }
+    ],
+    "rows": [
+      {
+        "id": "a",
+        "values": [
+          [
+            "n",
+            {
+              "type": "number",
+              "value": 1.0
+            }
+          ],
+          [
+            "total",
+            {
+              "type": "money",
+              "value": 600
+            }
+          ]
+        ],
+        "steps": [
+          {
+            "keyword": "Given",
+            "text": "a cart with 1 items at $6",
+            "values": [
+              {
+                "type": "number",
+                "value": 1.0
+              },
+              {
+                "type": "money",
+                "value": 600
+              }
+            ]
+          },
+          {
+            "keyword": "Then",
+            "text": "the total is $6.00",
+            "values": [
+              {
+                "type": "money",
+                "value": 600
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "b",
+        "values": [
+          [
+            "n",
+            {
+              "type": "number",
+              "value": 10.0
+            }
+          ],
+          [
+            "total",
+            {
+              "type": "money",
+              "value": 6000
+            }
+          ]
+        ],
+        "steps": [
+          {
+            "keyword": "Given",
+            "text": "a cart with 10 items at $6",
+            "values": [
+              {
+                "type": "number",
+                "value": 10.0
+              },
+              {
+                "type": "money",
+                "value": 600
+              }
+            ]
+          },
+          {
+            "keyword": "Then",
+            "text": "the total is $60.00",
+            "values": [
+              {
+                "type": "money",
+                "value": 6000
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+]

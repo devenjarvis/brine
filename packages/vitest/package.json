@@ -1,0 +1,26 @@
+{
+	"name": "@exemplar/vitest",
+	"version": "0.1.0",
+	"description": "Given/When/Then for Vitest, driven by modules that `exemplar gen ts` generates from a spec",
+	"license": "MIT OR Apache-2.0",
+	"type": "module",
+	"main": "src/index.ts",
+	"types": "src/index.ts",
+	"exports": {
+		".": "./src/index.ts"
+	},
+	"files": [
+		"src/index.ts"
+	],
+	"scripts": {
+		"test": "vitest run",
+		"check": "tsc --noEmit"
+	},
+	"peerDependencies": {
+		"vitest": ">=3"
+	},
+	"devDependencies": {
+		"typescript": "^5.6.0",
+		"vitest": "^4.0.0"
+	}
+}
