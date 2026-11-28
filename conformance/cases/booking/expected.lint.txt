@@ -1,0 +1,9 @@
+input.feature:21: warning W002: outcome has no typed value, so the gate cannot see what it expects; quote the key word, e.g. `the booking is "pending"`
+input.feature:59: warning W002: outcome has no typed value, so the gate cannot see what it expects; quote the key word, e.g. `the booking is "refused"`
+input.feature:90: warning W002: outcome has no typed value, so the gate cannot see what it expects; quote the key word, e.g. `the booking is "pending"`
+input.feature:98: warning W002: outcome has no typed value, so the gate cannot see what it expects; quote the key word, e.g. `the parent can book the "pickup"`
+input.feature:123: warning W002: outcome has no typed value in row c, so the gate cannot see what it expects; quote the key word, e.g. `the confirmation goes to "nobody"`
+input.feature:124: warning W002: outcome has no typed value in rows a, b, c, so the gate cannot see what it expects; quote the key word, e.g. `the response contains no email the parent didn't "type"` (row a)
+input.feature:136: warning W002: outcome has no typed value in rows a, b, c, d, so the gate cannot see what it expects; quote the key word, e.g. `the change is "accepted"` (row a)
+input.feature:149: warning W002: outcome has no typed value, so the gate cannot see what it expects; quote the key word, e.g. `the change is "accepted"`
+input.feature:156: warning W002: outcome has no typed value, so the gate cannot see what it expects; quote the key word, e.g. `the change is "refused"`

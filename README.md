@@ -59,6 +59,12 @@ tooling all read them. Exemplar reads the same files strictly:
 - Strict: lint rejects hedging words outside quotes (`should`, `may`, `TBD`,
   `correctly`...), examples without a `Then`, placeholders without a column,
   unknown layers, rules nobody checks, and two features sharing a `Prefix:`.
+  It warns (W002) on an outcome step with no typed value, checked per row
+  after placeholder substitution in an outline: `Then the booking is pending`
+  lets a test assert anything and pass, while `Then the booking is "pending"`
+  shows the gate what is expected. A value-free outcome (`Then the booking is
+  refused`) becomes checkable by quoting its key word. With
+  `require_typed_outcomes = true` it is an error (E014) instead.
 
 Each example has a 4-character hash over its own text and its rule's text,
 including the rule's `Always:` and `Not:` lines. A test pins the hash it was
@@ -200,7 +206,8 @@ first `Then`, taken from the spec.
   values. This catches a `Then` that hardcodes `0` instead of checking the
   spec's `0`. Only the gate enforces it; the test does not fail. Values that
   are bare words (`hidden`, `pending`) are not typed values, so it cannot see
-  them.
+  them: lint warns about an outcome step with none (W002), and
+  `require_typed_outcomes` makes that a lint error, which fails the gate.
 
 JUnit carries no step facts, so with either policy on, a case known only from
 JUnit is `unasserted` (or `unread`), with a detail saying so.
@@ -353,6 +360,7 @@ require_seal = true
 require_red = true   # a passing case needs a failing run recorded at seal time
 require_assertions = true    # every outcome step asserted (from the SDKs' step facts)
 require_values_read = true   # every outcome step read all its typed values
+require_typed_outcomes = true   # an outcome step with no typed value is a lint error, not a warning
 
 [[layer]]            # first match wins: narrower globs first
 name = "ui"

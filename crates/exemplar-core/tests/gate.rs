@@ -165,6 +165,9 @@ fn config_rejects_unknown_keys_and_bad_globs() {
     let ok = load("policy", "require_assertions = true\nrequire_values_read = true\n[results]\ndir = \"out\"\nrequire_run = true\n").unwrap();
     assert!(ok.require_assertions && ok.require_values_read && ok.results.require_run && ok.results.dir == "out");
     assert_eq!(load("dirdefault", "").unwrap().results.dir, ".exemplar/results");
+    assert!(load("typed", "require_typed_outcomes = true\n").unwrap().lint_options().require_typed_outcomes);
+    assert!(!load("typeddefault", "").unwrap().require_typed_outcomes);
+    assert!(load("typedtypo", "require_typed_outcome = true\n").unwrap_err().contains("require_typed_outcome"));
     assert!(load("strictvals", "require_value_read = true\n").unwrap_err().contains("require_value_read"));
     assert!(load("runtypo", "[results]\nrequire_runs = true\n").unwrap_err().contains("require_runs"));
 }

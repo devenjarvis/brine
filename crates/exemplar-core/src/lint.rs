@@ -84,7 +84,55 @@ fn hedge_in(text: &str) -> Option<&'static str> {
     })
 }
 
+/// Lint settings taken from `exemplar.toml`.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct Options {
+    /// An outcome step with no typed value is an error (E014) instead of a warning (W002).
+    pub require_typed_outcomes: bool,
+}
+
+/// Quote the last word of `text`, as a hint: `the booking is pending` -> `the booking is "pending"`.
+fn quote_hint(text: &str) -> String {
+    let t = text.trim_end_matches(|c: char| !c.is_alphanumeric());
+    let word = |c: char| c.is_alphanumeric() || c == '_' || c == '\'' || c == '-';
+    let at = t.char_indices().rev().find(|(_, c)| !word(*c)).map_or(0, |(i, c)| i + c.len_utf8());
+    format!("{}\"{}\"", &t[..at], &t[at..])
+}
+
+/// The cases of an outcome step that hold no typed value, as (row ID, text):
+/// the step itself (no row ID) in a plain example, or each table row whose text
+/// has none after placeholder substitution (as `resolve` substitutes).
+fn untyped(step: &Step, ex: &Example) -> Vec<(Option<String>, String)> {
+    let placeholders = || placeholder_re().captures_iter(&step.text).map(|c| c[1].to_string());
+    match &ex.table {
+        Some(t) if ex.kind == ExampleKind::Table => {
+            // A placeholder with no column is E005; there is nothing to substitute.
+            if placeholders().any(|p| t.column(&p).is_none()) {
+                return vec![];
+            }
+            t.rows
+                .iter()
+                .map(|r| {
+                    let text = placeholder_re().replace_all(&step.text, |c: &regex::Captures| {
+                        t.column(&c[1]).and_then(|i| r.get(i)).cloned().unwrap_or_default()
+                    });
+                    (r.first().cloned(), text.into_owned())
+                })
+                .filter(|(_, text)| crate::values::extract(text).is_empty())
+                .collect()
+        }
+        // A placeholder outside an outline is E005; its text is not what runs.
+        _ if placeholders().next().is_some() => vec![],
+        _ if crate::values::extract(&step.text).is_empty() => vec![(None, step.text.clone())],
+        _ => vec![],
+    }
+}
+
 pub fn lint(specs: &[Spec], known_layers: &[String]) -> Vec<Finding> {
+    lint_with(specs, known_layers, Options::default())
+}
+
+pub fn lint_with(specs: &[Spec], known_layers: &[String], opts: Options) -> Vec<Finding> {
     let mut out = vec![];
     let mut seen_ids: HashMap<String, (String, usize)> = HashMap::new();
     let mut seen_prefixes: HashMap<String, String> = HashMap::new();
@@ -181,6 +229,31 @@ pub fn lint(specs: &[Spec], known_layers: &[String]) -> Vec<Finding> {
                         if let Some(h) = hedge_in(&s.text) {
                             push("E004", Severity::Error, s.line, format!("hedging word `{h}` in an outcome"));
                         }
+                        let cases = untyped(s, ex);
+                        if let Some((_, first)) = cases.first() {
+                            let (code, sev) = if opts.require_typed_outcomes {
+                                ("E014", Severity::Error)
+                            } else {
+                                ("W002", Severity::Warning)
+                            };
+                            let rows: Vec<&str> = cases.iter().filter_map(|(r, _)| r.as_deref()).collect();
+                            let which = match rows.len() {
+                                0 => String::new(),
+                                1 => format!(" in row {}", rows[0]),
+                                _ => format!(" in rows {}", rows.join(", ")),
+                            };
+                            let eg = if rows.len() > 1 { format!(" (row {})", rows[0]) } else { String::new() };
+                            push(
+                                code,
+                                sev,
+                                s.line,
+                                format!(
+                                    "outcome has no typed value{which}, so the gate cannot see what it expects; \
+                                     quote the key word, e.g. `{}`{eg}",
+                                    quote_hint(first)
+                                ),
+                            );
+                        }
                     }
                 }
 
@@ -246,7 +319,7 @@ mod tests {
         lint(&[s], &["api".into(), "unit".into()]).into_iter().map(|f| f.code).collect()
     }
 
-    const OK: &str = "Feature: P\n  Prefix: PICK\n\n  Rule: R1 A slot holds one booking per seat\n    @PICK-SEAT-001 @api\n    Example: X\n      Given 1 booking\n      When a parent books\n      Then the booking is pending\n";
+    const OK: &str = "Feature: P\n  Prefix: PICK\n\n  Rule: R1 A slot holds one booking per seat\n    @PICK-SEAT-001 @api\n    Example: X\n      Given 1 booking\n      When a parent books\n      Then the booking is \"pending\"\n";
 
     #[test]
     fn clean_spec_has_no_findings() {
@@ -255,17 +328,17 @@ mod tests {
 
     #[test]
     fn hedging_outside_quotes_only() {
-        assert_eq!(codes(&OK.replace("is pending", "should be pending")), vec!["E004"]);
-        assert!(codes(&OK.replace("is pending", "shows \"may be short\"")).is_empty());
+        assert_eq!(codes(&OK.replace("is \"pending\"", "should be \"pending\"")), vec!["E004"]);
+        assert!(codes(&OK.replace("is \"pending\"", "shows \"may be short\"")).is_empty());
     }
 
     #[test]
     fn may_the_month_is_not_a_hedge() {
-        for ok in ["dated May 5", "dated 5 May", "due in May", "due on May", "dated May 05"] {
-            assert!(codes(&OK.replace("is pending", ok)).is_empty(), "{ok}");
+        for ok in ["dated May 5", "dated 5 May", "due in May for $6", "due on May for 2 boxes", "dated May 05"] {
+            assert!(codes(&OK.replace("is \"pending\"", ok)).is_empty(), "{ok}");
         }
-        for bad in ["may be pending", "is pending. May the booking close", "May the booking close", "May is pending"] {
-            assert_eq!(codes(&OK.replace("is pending", bad)), vec!["E004"], "{bad}");
+        for bad in ["may be \"pending\"", "is \"pending\". May the booking close", "May the booking close at 10:00", "May is \"pending\""] {
+            assert_eq!(codes(&OK.replace("is \"pending\"", bad)), vec!["E004"], "{bad}");
         }
     }
 
@@ -295,6 +368,63 @@ mod tests {
     fn placeholders_need_a_table_column() {
         let src = "Feature: P\n  Prefix: PICK\n\n  Rule: R1 X\n    @PICK-A-001 @unit\n    Scenario Outline: X\n      Given <now>\n      Then <ok>\n      Examples:\n        | row | now | extra |\n        | a   | 1   | 2     |\n";
         assert_eq!(codes(src), vec!["E005", "W001"]);
+    }
+
+    fn found(src: &str, opts: Options) -> Vec<Finding> {
+        lint_with(&[parse("t.feature", src).unwrap()], &["api".into()], opts)
+    }
+
+    #[test]
+    fn outcome_without_a_typed_value_is_a_warning() {
+        let src = OK.replace("is \"pending\"", "is pending");
+        let f = found(&src, Options::default());
+        assert_eq!(f.len(), 1);
+        assert_eq!((f[0].code, &f[0].severity, f[0].line), ("W002", &Severity::Warning, 9));
+        assert!(f[0].message.contains("`the booking is \"pending\"`"), "{}", f[0].message);
+    }
+
+    #[test]
+    fn require_typed_outcomes_makes_it_an_error() {
+        let src = OK.replace("is \"pending\"", "is pending");
+        let f = found(&src, Options { require_typed_outcomes: true });
+        assert_eq!(f.iter().map(|f| (f.code, f.severity.clone())).collect::<Vec<_>>(), vec![("E014", Severity::Error)]);
+    }
+
+    #[test]
+    fn every_outcome_step_is_checked_and_only_outcomes() {
+        // Given/When without values are fine; And/But after the first Then are outcomes.
+        let src = OK.replace(
+            "      Then the booking is \"pending\"\n",
+            "      Then the booking is \"pending\"\n      And 0 seats are left\n      But the parent is told\n      And the slot closes at 10:00\n",
+        );
+        assert_eq!(found(&src.replace("Given 1 booking", "Given a booking"), Options::default()).iter().map(|f| f.line).collect::<Vec<_>>(), vec![11]);
+        for typed in ["costs $6", "on 2026-03-02", "at 15:30", "has 2 left", "is \"refused\""] {
+            assert!(codes(&OK.replace("is \"pending\"", typed)).is_empty(), "{typed}");
+        }
+    }
+
+    #[test]
+    fn outlines_are_checked_per_row_after_substitution() {
+        let src = "Feature: P\n  Prefix: PICK\n\n  Rule: R1 X\n    @PICK-A-001 @api\n    Scenario Outline: X\n      Given <now>\n      Then the slot is <shown>\n      Examples:\n        | row | now   | shown     |\n        | a   | 15:30 | hidden    |\n        | b   | 15:30 | \"offered\" |\n        | c   | 16:00 | gone      |\n";
+        let f = found(src, Options::default());
+        assert_eq!(f.len(), 1, "{f:?}");
+        assert_eq!(f[0].code, "W002");
+        assert!(f[0].message.contains("in rows a, c"), "{}", f[0].message);
+        assert!(f[0].message.contains("`the slot is \"hidden\"` (row a)"), "{}", f[0].message);
+        assert!(codes(&src.replace("hidden   ", "\"hidden\"").replace("gone     ", "\"gone\"  ")).is_empty());
+    }
+
+    #[test]
+    fn a_placeholder_outside_an_outline_is_only_e005() {
+        assert_eq!(codes(&OK.replace("is \"pending\"", "is <state>")), vec!["E005"]);
+    }
+
+    #[test]
+    fn quote_hint_quotes_the_last_word() {
+        assert_eq!(quote_hint("the booking is pending"), "the booking is \"pending\"");
+        assert_eq!(quote_hint("the change is refused."), "the change is \"refused\"");
+        assert_eq!(quote_hint("refused"), "\"refused\"");
+        assert_eq!(quote_hint("le café est fermé"), "le café est \"fermé\"");
     }
 
     #[test]

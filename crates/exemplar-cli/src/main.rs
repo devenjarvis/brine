@@ -105,7 +105,7 @@ fn run(cli: Cli) -> Result<ExitCode, String> {
     match cli.cmd {
         Cmd::Lint => {
             let specs = specs(&cfg)?;
-            let findings = lint::lint(&specs, &cfg.layer_names());
+            let findings = lint::lint_with(&specs, &cfg.layer_names(), cfg.lint_options());
             let errors = findings.iter().filter(|f| f.severity == lint::Severity::Error).count();
             if cli.json {
                 println!("{}", serde_json::to_string_pretty(&findings).unwrap());
@@ -251,7 +251,7 @@ fn run(cli: Cli) -> Result<ExitCode, String> {
             let specs = specs(&cfg)?;
             let all = all_resolved(&specs);
             let mut rep = gate::gate(&cfg, &all, seals.as_deref())?;
-            rep.lint = lint::lint(&specs, &cfg.layer_names());
+            rep.lint = lint::lint_with(&specs, &cfg.layer_names(), cfg.lint_options());
             if let Some(p) = report {
                 gate::write_json(&rep, &p).map_err(|e| e.to_string())?;
             }

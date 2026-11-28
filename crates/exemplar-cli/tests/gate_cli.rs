@@ -4,10 +4,14 @@ use std::fs;
 use std::process::Command;
 
 fn run(name: &str, spec: Option<&str>, args: &[&str]) -> (i32, String) {
+    run_with(name, "", spec, args)
+}
+
+fn run_with(name: &str, config: &str, spec: Option<&str>, args: &[&str]) -> (i32, String) {
     let root = std::env::temp_dir().join(format!("exemplar-cli-{name}-{}", std::process::id()));
     let _ = fs::remove_dir_all(&root);
     fs::create_dir_all(root.join("specs")).unwrap();
-    fs::write(root.join("exemplar.toml"), "[[layer]]\nname = \"api\"\ntests = [\"t/*.ts\"]\n").unwrap();
+    fs::write(root.join("exemplar.toml"), format!("{config}[[layer]]\nname = \"api\"\ntests = [\"t/*.ts\"]\n")).unwrap();
     if let Some(s) = spec {
         fs::write(root.join("specs/a.feature"), s).unwrap();
     }
@@ -33,6 +37,20 @@ fn gate_fails_on_lint_error_and_shows_it() {
     let (code, json) = run("lintjson", Some(spec), &["gate", "--json"]);
     assert_eq!(code, 1);
     assert!(json.contains("\"lint\"") && json.contains("\"error\""), "{json}");
+}
+
+#[test]
+fn untyped_outcome_warns_unless_required() {
+    let spec = "Feature: A\n  Prefix: AAA\n\n  Rule: R1 A booking waits\n    @AAA-ONE-001 @api\n    Example: One\n      Given 1 booking\n      Then the booking is pending\n";
+    let (code, out) = run("untyped", Some(spec), &["lint"]);
+    assert_eq!(code, 0, "{out}");
+    assert!(out.contains("warning W002") && out.contains("`the booking is \"pending\"`"), "{out}");
+    let (code, out) = run_with("untypedreq", "require_typed_outcomes = true\n", Some(spec), &["lint"]);
+    assert_eq!(code, 1, "{out}");
+    assert!(out.contains("error E014"), "{out}");
+    let (code, out) = run_with("untypedgate", "require_typed_outcomes = true\n", Some(spec), &["gate"]);
+    assert_eq!(code, 1, "{out}");
+    assert!(out.contains("E014"), "{out}");
 }
 
 #[test]
