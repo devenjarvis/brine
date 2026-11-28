@@ -1,0 +1,14 @@
+# The trust root for exemplar's dogfood gate (see "Trusting the gate in CI" in README.md).
+# These paths decide what the gate checks and how, so a change to them needs the owner's
+# review. CI also reads this file from the base branch: the owners listed for
+# /exemplar.seals.json are the ones whose approving review lets a PR re-seal.
+# This only binds with branch protection's "Require review from Code Owners" on main.
+
+/specs/                 @devenjarvis
+/exemplar.seals.json    @devenjarvis
+/exemplar.toml          @devenjarvis
+/crates/exemplar-test/  @devenjarvis
+/Cargo.toml             @devenjarvis
+/Cargo.lock             @devenjarvis
+/crates/*/Cargo.toml    @devenjarvis
+/.github/               @devenjarvis

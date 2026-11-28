@@ -280,8 +280,10 @@ Exemplar specs its own behaviour in `specs/`. The root `exemplar.toml` maps
 `crates/exemplar-core/tests/spec_*.rs` to layer `core` and
 `crates/exemplar-cli/tests/spec_*.rs` to `cli`, and turns on `require_run`,
 `require_assertions` and `require_values_read`. CI runs
-`exemplar run -- cargo test --workspace`, then `exemplar fmt --check`,
-`exemplar gen rust --check` and `exemplar gate`.
+`exemplar fmt --check` and `exemplar gen rust --check` with the PR's build, and
+`exemplar run -- cargo test --workspace` and `exemplar gate` with an `exemplar`
+built from the base branch (see [Trusting the gate in
+CI](#trusting-the-gate-in-ci)).
 
 ```bash
 cargo run -q -p exemplar-cli -- run -- cargo test --workspace
@@ -342,6 +344,8 @@ Protect the manifest separately from the test files: put `exemplar.seals.json`
 under CODEOWNERS or branch protection owned by whoever plays the tester, so the
 coder cannot change tests and re-seal them. In CI, check out the manifest from a
 trusted ref (the base branch) and run `exemplar gate --seals path/to/that/copy`.
+[Trusting the gate in CI](#trusting-the-gate-in-ci) is the full setup, as this
+repo runs it.
 
 With `require_red = true`, a case that would pass but whose `<case>@<hash>` is in
 neither `red` nor `green` is `unproven`. The hash is part of the proof, so editing
@@ -351,6 +355,97 @@ The gate runs lint first: any lint error fails it (exit 1) and the findings are
 printed, and included in `--json` and `--report` under `lint`. Lint warnings
 do not fail it. It also fails when no spec file matches `specs` or the specs
 hold no examples, so it cannot pass on nothing.
+
+## Trusting the gate in CI
+
+The gate is only as good as what it is given. If CI reads the seal manifest,
+the config and the `exemplar` binary from the PR's own checkout, the PR can
+change the judge with the code it judges:
+
+- **The manifest.** A coder weakens a sealed test, runs `exemplar seal
+  --allow-green` on it and commits both. The gate reads the new manifest, finds
+  the new digest and passes. Against the base branch's manifest the same tree
+  fails: the file is `modified`.
+- **The config.** `require_seal = false` in the PR's `exemplar.toml` switches
+  seals off.
+- **The binary.** A PR that edits the gate (here, `crates/exemplar-core`) is
+  judged by the edited gate if CI builds `exemplar` from the PR.
+
+[`.github/workflows/ci.yml`](.github/workflows/ci.yml) closes these. Copy its
+shape:
+
+1. **`trusted-exemplar`** checks out the base branch (on a push to `main`, the
+   pushed commit) and builds `exemplar` there, cached by commit. It uploads the
+   binary with that ref's `exemplar.seals.json`, `exemplar.toml` and
+   `.github/CODEOWNERS`. No PR code runs in this job.
+2. **`test`** runs the PR's tests through the trusted binary:
+   `exemplar run -- cargo test --workspace`, and uploads `.exemplar/results`.
+3. **`gate`** checks out the PR's tree on a fresh runner, which runs no PR
+   code, and runs the trusted `exemplar gate --seals <base manifest>`. If the
+   PR leaves the manifest and the config unchanged, the base copies are the
+   PR's copies and that is all. If it changes either, it is a **re-seal**,
+   below.
+
+On a push to `main` there is no base ref: `main` is already trusted, so the
+gate uses its own manifest and config.
+
+### Re-sealing
+
+A PR that re-seals (new tests sealed after their red run, a spec edit that
+changed a pin, a config change) cannot pass against the base manifest. Such a
+PR needs the tester's say-so, in a form the coder cannot produce:
+
+- `exemplar.seals.json` and `exemplar.toml` are in
+  [`.github/CODEOWNERS`](.github/CODEOWNERS), owned by whoever plays the tester.
+- The `gate` job reads the owners of `/exemplar.seals.json` from the **base
+  branch's** CODEOWNERS (user handles only, not teams). Until one of them
+  submits an approving review of the PR's **head commit**, the job gates with
+  the base copies (so the report shows what changed) and then fails, even if
+  that gate passed: a manifest or config change that merged unreviewed would
+  become the trusted copy for every later PR.
+- The approving review re-runs CI (`pull_request_review`), and the gate then
+  uses the PR's manifest and config, still with the trusted binary. A new push
+  or a dismissed review undoes the approval.
+
+So the tester's loop is: write the tests, run them red, `exemplar seal`,
+commit the tests and the manifest, review the PR's manifest diff, approve. GitHub does
+not let you approve your own PR, so with a single code owner a re-seal PR the
+owner wrote needs another code owner or an admin merge (bypassing the required
+check), which is deliberate and visible.
+
+### What CODEOWNERS must cover
+
+Everything that decides what the gate checks or how:
+
+| Path | Why |
+|------|-----|
+| `specs/` | The behaviour itself. |
+| `exemplar.seals.json`, `exemplar.toml` | What is sealed and which policies hold. |
+| `crates/exemplar-test/` (your SDK, if you vendor it) | It writes the results the gate reads. |
+| `Cargo.toml`, `Cargo.lock`, `crates/*/Cargo.toml` (your manifests and lockfiles) | They choose which SDK and gate are built. |
+| `.github/` | The workflow is the trust setup; a PR runs its own copy of it. |
+
+CODEOWNERS binds only with branch protection (or a ruleset) on the default
+branch that requires a pull request, **requires review from code owners**, and
+makes `gate` a required status check. Without those it is a list of names.
+
+### What stays trusted to review
+
+- **The SDK under test.** Exemplar dogfoods itself, so its tests use the PR's
+  `crates/exemplar-test`: a PR that makes `Step::assert_eq` never fail would
+  have its own tests judged by that SDK. The trusted gate does not see this;
+  code review of `crates/exemplar-test` does (it is under CODEOWNERS). A project
+  that uses a published SDK pins it in its lockfile, which is under CODEOWNERS
+  too.
+- **The test job.** The PR's tests run arbitrary code and write the results;
+  code that forged results would be in the diff. The gate job runs on another
+  runner, so they cannot replace the binary or the manifest it uses.
+- **The identity.** All of this rests on the coder not acting as the tester.
+  Give coding agents their own account or GitHub App, never the code owner's
+  credentials.
+- **Format changes.** The gate is the base branch's, so a PR that changes the
+  results format, or a gate feature its own tests need, fails until the gate
+  side lands first. Land it in two PRs.
 
 ## Configuration (`exemplar.toml`)
 
