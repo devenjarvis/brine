@@ -263,6 +263,9 @@ Vitest's `expect.getState().assertionCalls` before and after the step. With
 writes its record with the test file (`expect.getState().testPath`) relative
 to the nearest `exemplar.toml`. A test skipped with `{ skip: true }` never runs
 its body, so it reports nothing and the gate shows it `missing`.
+The SDK needs no `@types/node`: it types the few Node APIs it uses itself
+and loads them only when writing results, so it type-checks in a project
+whose tests compile with other types (a Cloudflare Worker's `tsconfig`).
 
 ## Rust SDK
 
@@ -531,7 +534,7 @@ silently turn a check off.
 cargo test                       # unit, gate, conformance, SDK and dogfood tests
 EXEMPLAR_BLESS=1 cargo test      # rewrite conformance goldens (review the diff)
 cargo install --path crates/exemplar-cli
-cd packages/vitest && npm install --legacy-peer-deps && npx vitest run && npx tsc --noEmit
+cd packages/vitest && npm install --legacy-peer-deps && npx vitest run && npm run check
 cd conformance/gherkin && npm install && npm run check   # valid Gherkin, by Cucumber's parser
 ```
 

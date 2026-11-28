@@ -1,0 +1,6 @@
+{
+	"//": "The SDK alone, without @types/node: it must type-check in projects whose tests compile without Node's types (e.g. a Cloudflare Worker).",
+	"extends": "./tsconfig.json",
+	"compilerOptions": { "types": [] },
+	"include": ["src/index.ts"]
+}
