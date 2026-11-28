@@ -80,6 +80,7 @@ Regenerating the module never changes a pin.
 | `exemplar scaffold <ID> --out <file> [--write]` | A test skeleton using the SDK: Rust when `<file>` ends in `.rs`, else TypeScript. |
 | `exemplar run -- <command…>` | Runs the tests as a new run: a fresh results directory and run ID for the SDKs, recorded as the latest run. Exits with the command's code. |
 | `exemplar seal <files> [--allow-green]` | Records finished test files in `exemplar.seals.json`, with proof each case failed first. Later edits show as `modified`. |
+| `exemplar seal --remove <files>` | Drops sealed files from the manifest (the tester's way to retire a test whose example left the spec). |
 | `exemplar gate [--report out.json] [--seals path]` | Every example passes at every layer it names. |
 
 `exemplar gate` reads the SDKs' results (see [Results](#results)), with JUnit
@@ -90,13 +91,24 @@ XML as a fallback for tests that use no SDK, and reports each case as:
 - `failing`: the test failed.
 - `skipped`: the test was skipped.
 - `stale`: the test's `@hash` is not the spec's (the spec changed; review the test against it and re-pin).
+  Also when the pin matches but the example's full hash differs from the one its sealed file recorded
+  (a reworded spec that kept the 4-character pin), or the file recorded none: review, run red, re-seal.
 - `modified`: a test file's digest differs from the seal manifest.
 - `unsealed`: a test file is not in the manifest (when `require_seal`).
 - `unproven`: no failing run was recorded when the test was sealed (when `require_red`).
 - `unasserted`: an outcome step made no assertion, or its count is unknown (when `require_assertions`).
 - `unread`: an outcome step did not read all its typed values (when `require_values_read`).
 
-A case is checked in that order and gets the first status that applies.
+A case is checked in that order and gets the first status that applies (the full-hash
+`stale` check needs an intact seal, so it comes after `modified` and `unsealed`).
+
+The gate also checks every manifest entry, whether or not the results mention
+it, and fails with a report-level problem (under `problems` in `--json`) when a
+sealed test file no longer exists, or a sealed `<case>@<hash>` names a case that
+is in no spec. Deleting an example together with its tests therefore needs a
+manifest change: `exemplar seal --remove <file>` for a file that is gone, or
+re-sealing a file after its test for the removed example is taken out (sealing
+records only the cases in the latest results, so it prunes the rest).
 
 ## Results
 
@@ -276,19 +288,36 @@ cargo run -q -p exemplar-cli -- gate
 
 ```json
 {
-  "version": 1,
+  "version": 2,
   "files": {
     "src/cart.test.ts": {
-      "sha256": "<hex SHA-256 of the file with whitespace removed>",
+      "sha256": "<hex SHA-256 of the file's bytes, CRLF read as LF>",
+      "examples": { "SHOP-TOTAL-001": "<hex SHA-256 of the example's text>" },
       "red": ["SHOP-TOTAL-001@ab12"]
     }
   }
 }
 ```
 
-File paths are sorted and the file ends in a newline, so diffs are stable. A
-`green` list appears only when `--allow-green` recorded something. The digest
-ignores whitespace (format before sealing); no line of a test file is excluded.
+File paths and example IDs are sorted and the file ends in a newline, so diffs
+are stable. A `green` list appears only when `--allow-green` recorded something.
+The digest covers the file's exact bytes, with only line endings normalised
+(CRLF to LF): any other change, including whitespace inside a string literal or
+a line break (which can change a TS program through semicolon insertion), shows
+as `modified`. Format before sealing; no line of a test file is excluded.
+
+`examples` holds, for each example the file's cases test, the full SHA-256 of
+the same text its 4-character hash covers. The pin in a test is short so it is
+easy to type, but 16 bits can be matched by rewording a spec (tens of thousands
+of tries, well under a second); the gate compares the full hash with the spec's
+and reports a difference as `stale`. Seal refuses a file whose results include a
+case pinned to an old hash, or one in no spec. With no results at all,
+`--allow-green` seals a file without recording any example, so its cases show
+as `stale` until it is sealed after a run.
+
+Version 1 manifests (whitespace-blind digest, no `examples`) are refused by the
+gate with a message to re-seal. `exemplar seal` reads one and writes version 2;
+files it did not re-seal then show as `modified` until they are.
 
 The tester seals after a red run: write the tests, run them with no
 implementation (they must fail) through `exemplar run`, then `exemplar seal`.

@@ -1,7 +1,7 @@
 //! Resolved examples: IDs, hashes, typed values, and table rows expanded into
 //! concrete steps. Everything the generator, checklist and gate share.
 
-use crate::hash::example_hash;
+use crate::hash::{example_full_hash, example_hash};
 use crate::model::*;
 use crate::values::{self, Value};
 use regex::Regex;
@@ -26,6 +26,9 @@ pub struct ResolvedRow {
 pub struct Resolved {
     pub id: String,
     pub hash: String,
+    /// The full SHA-256 behind `hash`, recorded by `exemplar seal` and checked by the gate.
+    #[serde(skip)]
+    pub full_hash: String,
     pub feature: String,
     pub spec_path: String,
     pub rule_id: String,
@@ -86,6 +89,7 @@ pub fn resolve(spec: &Spec) -> Vec<Resolved> {
             out.push(Resolved {
                 id: id.clone(),
                 hash: example_hash(rule, ex),
+                full_hash: example_full_hash(rule, ex),
                 feature: f.prefix.clone(),
                 spec_path: spec.path.clone(),
                 rule_id: rule.id.clone(),
