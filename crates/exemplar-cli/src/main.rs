@@ -207,8 +207,10 @@ fn run(cli: Cli) -> Result<ExitCode, String> {
             Ok(ExitCode::SUCCESS)
         }
         Cmd::Gate { report } => {
-            let all = all_resolved(&specs(&cfg)?);
-            let rep = gate::gate(&cfg, &all)?;
+            let specs = specs(&cfg)?;
+            let all = all_resolved(&specs);
+            let mut rep = gate::gate(&cfg, &all)?;
+            rep.lint = lint::lint(&specs, &cfg.layer_names());
             if let Some(p) = report {
                 gate::write_json(&rep, &p).map_err(|e| e.to_string())?;
             }

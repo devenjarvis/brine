@@ -52,11 +52,19 @@ pub struct GateReport {
     pub results: Vec<CaseResult>,
     pub warnings: Vec<Warning>,
     pub examples: usize,
+    /// Failures that are not about one case (no specs, no examples).
+    pub problems: Vec<String>,
+    /// Lint findings, attached by the caller (the CLI runs lint first). Errors fail the gate.
+    pub lint: Vec<crate::lint::Finding>,
 }
 
 impl GateReport {
+    pub fn lint_errors(&self) -> usize {
+        self.lint.iter().filter(|f| f.severity == crate::lint::Severity::Error).count()
+    }
+
     pub fn passed(&self) -> bool {
-        self.results.iter().all(|r| r.status.ok())
+        self.problems.is_empty() && self.lint_errors() == 0 && self.examples > 0 && self.results.iter().all(|r| r.status.ok())
     }
 }
 
@@ -200,7 +208,12 @@ pub fn gate(cfg: &Config, examples: &[Resolved]) -> Result<GateReport, String> {
         }
     }
 
-    Ok(GateReport { results, warnings, examples: examples.len() })
+    let mut problems = vec![];
+    if examples.is_empty() {
+        let files = cfg.find(&cfg.specs).len();
+        problems.push(format!("no examples to check: {files} spec file(s) matched `specs` {:?}", cfg.specs));
+    }
+    Ok(GateReport { results, warnings, examples: examples.len(), problems, lint: vec![] })
 }
 
 /// One line of a failure message: whitespace collapsed, the SDK's step trail dropped, cut at 160 chars.
@@ -218,6 +231,15 @@ fn short(message: &str) -> String {
 /// Human-readable report: problems first, grouped by example.
 pub fn render(report: &GateReport) -> String {
     let mut out = String::new();
+    for f in &report.lint {
+        out.push_str(&format!("  lint  {f}\n"));
+    }
+    for p in &report.problems {
+        out.push_str(&format!("  FAIL  {p}\n"));
+    }
+    if report.lint_errors() > 0 {
+        out.push_str(&format!("  FAIL  lint: {} error(s); fix them (`exemplar lint`)\n", report.lint_errors()));
+    }
     let mut by_example: BTreeMap<(String, String), Vec<&CaseResult>> = BTreeMap::new();
     for r in &report.results {
         by_example.entry((r.id.clone(), r.layer.clone())).or_default().push(r);

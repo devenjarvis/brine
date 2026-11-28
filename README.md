@@ -79,6 +79,11 @@ rule marks its tests stale.
 case as `pass`, `missing`, `failing`, `skipped`, `stale`, `modified` or
 `unsealed`.
 
+The gate runs lint first: any lint error fails it (exit 1) and the findings are
+printed, and included in `--json` and `--report` under `lint`. Lint warnings
+do not fail it. It also fails when no spec file matches `specs` or the specs
+hold no examples, so it cannot pass on nothing.
+
 ## Configuration (`exemplar.toml`)
 
 ```toml
@@ -98,6 +103,10 @@ junit = ["reports/junit/*.xml"]
 # Runners started in a sub-package report paths relative to it:
 base = { "reports/junit/worker.xml" = "workers/api" }
 ```
+
+Unknown keys (at any level) and globs that do not compile are errors when the
+config loads, naming the key or pattern, so a typo like `require_seals` cannot
+silently turn a check off.
 
 ## Development
 

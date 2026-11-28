@@ -82,3 +82,53 @@ fn missing_results_and_unsealed_files() {
     assert!(report.results.iter().filter(|r| r.case != "SHOP-TOTAL-001").all(|r| r.status == Status::Missing));
     assert!(report.warnings.iter().any(|w| w.message.contains("SHOP-GONE-009")));
 }
+
+#[test]
+fn zero_examples_fails() {
+    let root = project("zero");
+    fs::remove_file(root.join("specs/shop.feature")).unwrap();
+    let cfg = Config::load(&root).unwrap();
+    let report = gate(&cfg, &[]).unwrap();
+    assert!(!report.passed());
+    let msg = report.problems.join("\n");
+    assert!(msg.contains("no examples") && msg.contains("specs/*.feature"), "{msg}");
+}
+
+#[test]
+fn lint_errors_fail_a_clean_report_but_warnings_do_not() {
+    use exemplar_core::lint::{Finding, Severity};
+    let root = project("lint");
+    let cfg = Config::load(&root).unwrap();
+    let examples: Vec<_> = load_specs(&cfg).unwrap().iter().flat_map(resolve::resolve).collect();
+    let mut report = gate(&cfg, &examples).unwrap();
+    report.results.clear(); // as if every case passed
+    assert!(report.passed());
+    let f = |severity| Finding { code: "x", severity, path: "a.feature".into(), line: 1, message: "m".into() };
+    report.lint = vec![f(Severity::Warning)];
+    assert!(report.passed());
+    report.lint = vec![f(Severity::Error)];
+    assert!(!report.passed());
+    assert!(exemplar_core::gate::render(&report).contains("a.feature:1"));
+}
+
+#[test]
+fn config_rejects_unknown_keys_and_bad_globs() {
+    let load = |name: &str, toml: &str| {
+        let root = std::env::temp_dir().join(format!("exemplar-cfg-{name}-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        fs::create_dir_all(&root).unwrap();
+        fs::write(root.join("exemplar.toml"), toml).unwrap();
+        Config::load(&root)
+    };
+    let e = load("typo", "require_seals = true\n").unwrap_err();
+    assert!(e.contains("require_seals"), "{e}");
+    assert!(load("layerkey", "[[layer]]\nname = \"a\"\ntests = []\nextra = 1\n").is_err());
+    assert!(load("reskey", "[results]\njunit = []\nbogus = 1\n").is_err());
+    let e = load("g1", "specs = [\"specs/[.feature\"]\n").unwrap_err();
+    assert!(e.contains("specs/[.feature"), "{e}");
+    let e = load("g2", "[[layer]]\nname = \"a\"\ntests = [\"src/{a\"]\n").unwrap_err();
+    assert!(e.contains("src/{a"), "{e}");
+    let e = load("g3", "[results]\njunit = [\"r/[\"]\n").unwrap_err();
+    assert!(e.contains("r/["), "{e}");
+    assert!(load("ok", "require_seal = true\n").is_ok());
+}

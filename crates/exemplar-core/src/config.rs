@@ -23,6 +23,7 @@ use serde::Deserialize;
 use std::path::{Path, PathBuf};
 
 #[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Config {
     #[serde(default = "default_specs")]
     pub specs: Vec<String>,
@@ -38,12 +39,14 @@ pub struct Config {
 }
 
 #[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct LayerConfig {
     pub name: String,
     pub tests: Vec<String>,
 }
 
 #[derive(Debug, Clone, Default, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Results {
     #[serde(default)]
     pub junit: Vec<String>,
@@ -73,7 +76,23 @@ impl Config {
             Config::default()
         };
         cfg.root = root.to_path_buf();
+        cfg.validate_globs().map_err(|e| format!("{}: {e}", path.display()))?;
         Ok(cfg)
+    }
+
+    /// Every glob in the config must compile; the error names the bad pattern.
+    fn validate_globs(&self) -> Result<(), String> {
+        let check = |key: &str, pats: &[String]| -> Result<(), String> {
+            for p in pats {
+                Glob::new(p).map_err(|e| format!("invalid glob `{p}` in {key}: {e}"))?;
+            }
+            Ok(())
+        };
+        check("specs", &self.specs)?;
+        for l in &self.layers {
+            check(&format!("[[layer]] `{}` tests", l.name), &l.tests)?;
+        }
+        check("results.junit", &self.results.junit)
     }
 
     pub fn layer_names(&self) -> Vec<String> {
@@ -84,7 +103,7 @@ impl Config {
     pub fn layer_of(&self, rel_path: &str) -> Option<String> {
         let rel = rel_path.trim_start_matches("./");
         for layer in &self.layers {
-            if globset(&layer.tests).map(|g| g.is_match(rel)).unwrap_or(false) {
+            if globset(&layer.tests).is_ok_and(|g| g.is_match(rel)) {
                 return Some(layer.name.clone());
             }
         }
