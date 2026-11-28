@@ -21,9 +21,9 @@ impl Step {
         self.assertions.get()
     }
 
-    /// Indexes of values no accessor read.
-    pub(crate) fn unread(&self) -> Vec<usize> {
-        self.read.borrow().iter().enumerate().filter(|(_, r)| !**r).map(|(i, _)| i).collect()
+    /// Indexes of values an accessor read.
+    pub(crate) fn read_indices(&self) -> Vec<usize> {
+        self.read.borrow().iter().enumerate().filter(|(_, r)| **r).map(|(i, _)| i).collect()
     }
 
     pub fn spec(&self) -> &'static StepSpec {

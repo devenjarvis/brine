@@ -36,7 +36,7 @@ fn seat_steps<'a>() -> Steps<'a, Slot> {
 }
 
 fn runner() -> Runner {
-    Runner { junit_dir: None, strict_values: false }
+    Runner { results_dir: None, run_id: None }
 }
 
 fn error(r: &exemplar_test::CaseResult) -> &str {
@@ -53,7 +53,7 @@ fn every_golden_compiles_and_lists_its_examples() {
 
 #[test]
 fn a_passing_scenario() {
-    // Through a Runner, not scenario(): these tests write no results even when EXEMPLAR_JUNIT_DIR is set.
+    // Through a Runner, not scenario(): these tests write no results even when EXEMPLAR_RESULTS_DIR is set.
     runner().scenario(&PICK_SEAT_001, "6a8a", seat_steps());
     let p = catch_unwind(AssertUnwindSafe(|| runner().scenario(&PICK_SEAT_001, "0000", seat_steps()))).unwrap_err();
     assert!(p.downcast_ref::<String>().unwrap().starts_with("PICK-SEAT-001@0000: Booking the last seat\nSpecMismatch"));
@@ -104,27 +104,32 @@ fn a_failing_assertion_names_its_step() {
 }
 
 #[test]
-fn unread_outcome_values_are_noted_and_fail_when_strict() {
-    // The And step's 0 is never read: the test hardcodes it.
-    let hardcoded = || {
-        Steps::new(Slot::default())
-            .given(|w, s| {
-                w.seats = s.int(1);
-                w.active = s.int(2);
-            })
-            .when(|w, _| w.active += 1)
-            .then(|_, s| s.assert(true, "pending"))
-            .and(|w, s| s.assert_eq(w.seats - w.active, 0))
-    };
-    let r = runner().run(&PICK_SEAT_001, "6a8a", hardcoded(), file!());
+fn step_facts_record_assertions_and_values_read() {
+    // The And step's 0 is never read: the test hardcodes it. That is a fact for the gate
+    // (`require_values_read`), not a test failure.
+    let hardcoded = Steps::new(Slot::default())
+        .given(|w, s| {
+            w.seats = s.int(1);
+            w.active = s.int(2);
+        })
+        .when(|w, _| w.active += 1)
+        .then(|_, s| s.assert(true, "pending"))
+        .and(|w, s| {
+            s.assert_eq(w.seats - w.active, 0);
+            s.assert(true, "twice");
+        });
+    let r = runner().run(&PICK_SEAT_001, "6a8a", hardcoded, file!());
     assert!(r.error.is_none(), "{r:?}");
-    assert_eq!(r.unread, vec!["AND the 10:00 slot tomorrow has 0 seats left: value 0 (Time(\"10:00\"))", "AND the 10:00 slot tomorrow has 0 seats left: value 1 (Number(0.0))"]);
+    let facts: Vec<(usize, bool, usize, usize, Vec<usize>)> =
+        r.steps.iter().map(|s| (s.index, s.outcome_step, s.assertions, s.values, s.values_read.clone())).collect();
+    assert_eq!(
+        facts,
+        vec![(0, false, 0, 3, vec![1, 2]), (1, false, 0, 1, vec![]), (2, true, 1, 0, vec![]), (3, true, 2, 2, vec![])]
+    );
+    assert_eq!(r.unread(), vec![(3, 0), (3, 1)]);
+    assert!(r.steps.iter().all(|s| s.passed));
 
-    let strict = Runner { junit_dir: None, strict_values: true };
-    let r = strict.run(&PICK_SEAT_001, "6a8a", hardcoded(), file!());
-    assert!(error(&r).contains("never read value 0 (Time(\"10:00\")), value 1 (Number(0.0))"), "{r:?}");
-
-    // Reading them all passes strict mode.
+    // Reading them all leaves nothing unread; s.values() reads every value.
     let honest = Steps::new(Slot::default())
         .given(|w, s| {
             w.seats = s.int(1);
@@ -136,7 +141,18 @@ fn unread_outcome_values_are_noted_and_fail_when_strict() {
             let _slot = s.time(0);
             s.assert_eq(w.seats - w.active, s.int(1))
         });
-    assert!(strict.run(&PICK_SEAT_001, "6a8a", honest, file!()).error.is_none());
+    assert_eq!(runner().run(&PICK_SEAT_001, "6a8a", honest, file!()).unread(), vec![]);
+    let all = Steps::new(())
+        .given(|_, _| {})
+        .when(|_, _| {})
+        .then(|_, s| s.assert(true, "x"))
+        .and(|_, s| s.assert(s.values().len() == 2, "two values"));
+    assert_eq!(runner().run(&PICK_SEAT_001, "6a8a", all, file!()).unread(), vec![]);
+
+    // A failing step is the last one reported.
+    let failing = Steps::new(()).given(|_, _| {}).when(|_, _| panic!("boom")).then(|_, _| {}).and(|_, _| {});
+    let r = runner().run(&PICK_SEAT_001, "6a8a", failing, file!());
+    assert_eq!(r.steps.iter().map(|s| s.passed).collect::<Vec<_>>(), vec![true, false]);
 }
 
 #[test]
@@ -198,19 +214,31 @@ fn single_and_table_examples_need_the_right_function() {
 }
 
 #[test]
-fn junit_files_carry_the_case_name_and_test_file() {
-    let dir = std::env::temp_dir().join(format!("exemplar-test-junit-{}", std::process::id()));
+fn records_carry_the_case_the_test_file_and_step_facts() {
+    let dir = std::env::temp_dir().join(format!("exemplar-test-results-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
-    let r = Runner { junit_dir: Some(dir.clone()), strict_values: false };
+    let r = Runner { results_dir: Some(dir.clone()), run_id: Some("run-1".into()) };
     r.run(&PICK_SEAT_001, "6a8a", seat_steps(), "crates/x/tests/seat.rs");
     r.run(&PICK_SEAT_002, "f47e", Steps::new(()), "crates/x/tests/seat.rs");
+    // A second test claiming the same case in the same file gets its own file.
+    r.run(&PICK_SEAT_001, "6a8a", seat_steps(), "crates/x/tests/seat.rs");
     let mut files: Vec<String> = std::fs::read_dir(&dir).unwrap().map(|e| e.unwrap().file_name().to_string_lossy().into_owned()).collect();
     files.sort();
-    assert_eq!(files, vec!["crates_x_tests_seat_rs--PICK-SEAT-001.xml", "crates_x_tests_seat_rs--PICK-SEAT-002.xml"]);
+    assert_eq!(
+        files,
+        vec![
+            "crates_x_tests_seat_rs--PICK-SEAT-001.jsonl",
+            "crates_x_tests_seat_rs--PICK-SEAT-001~2.jsonl",
+            "crates_x_tests_seat_rs--PICK-SEAT-002.jsonl"
+        ]
+    );
     let pass = std::fs::read_to_string(dir.join(&files[0])).unwrap();
-    assert!(pass.contains("<testcase name=\"PICK-SEAT-001@6a8a: Booking the last seat\" classname=\"crates/x/tests/seat.rs\" file=\"crates/x/tests/seat.rs\""), "{pass}");
-    assert!(!pass.contains("<failure"), "{pass}");
-    let fail = std::fs::read_to_string(dir.join(&files[1])).unwrap();
-    assert!(fail.contains("<failure message=\"SpecMismatch: 3 step(s) have no code yet:\">"), "{fail}");
+    assert_eq!(pass.lines().count(), 1, "{pass}");
+    assert!(pass.starts_with("{\"version\":1,\"run\":\"run-1\",\"sdk\":\"exemplar-test "), "{pass}");
+    assert!(pass.contains("\"case\":\"PICK-SEAT-001\",\"example\":\"PICK-SEAT-001\",\"row\":null,\"pin\":\"6a8a\",\"title\":\"Booking the last seat\",\"file\":\"crates/x/tests/seat.rs\",\"outcome\":\"passed\",\"message\":\"\""), "{pass}");
+    assert!(pass.contains("{\"index\":3,\"keyword\":\"And\",\"outcome\":\"passed\",\"outcome_step\":true,\"assertions\":1,\"values\":2,\"values_read\":[1]}"), "{pass}");
+    let fail = std::fs::read_to_string(dir.join(&files[2])).unwrap();
+    assert!(fail.contains("\"outcome\":\"failed\",\"message\":\"SpecMismatch: 3 step(s) have no code yet:\\n  Given the 10:00"), "{fail}");
+    assert!(fail.contains("\"steps\":[]"), "{fail}");
     let _ = std::fs::remove_dir_all(&dir);
 }

@@ -27,18 +27,20 @@
 //!   must assert through its `Step`: `s.assert_eq`, `s.assert_ne`,
 //!   `s.assert`, `s.assert_contains`. One that makes none fails the test.
 //!   (Plain `assert!` works, but does not count.)
-//! - An outcome step that never reads one of its values (`s.int(0)`,
-//!   `s.str(1)`, `s.values()`, ...) is noted in the report. With
-//!   `EXEMPLAR_STRICT_VALUES=1` it fails the test instead.
+//! - Each step's facts are reported: assertions made, how many typed values it
+//!   has, and which an accessor read (`s.int(0)`, `s.str(1)`, `s.values()`,
+//!   ...). The gate's `require_values_read` turns an outcome step that left a
+//!   value unread into a gate failure; the test itself does not fail for it.
 //! - A failing step's message starts with the step's own words, then shows how
 //!   far the scenario got.
 //!
-//! Results: with `EXEMPLAR_JUNIT_DIR` set, each case writes one JUnit file
-//! there, named `<ID>[row]@<pinned hash>: <title>` with the test's source file,
-//! which is what `exemplar gate` and `exemplar seal` read. A relative directory
-//! is taken from the nearest `exemplar.toml` at or above the working directory
-//! (cargo runs each crate's tests in that crate's directory). Clear the
-//! directory before a run: a test you delete leaves its last file behind.
+//! Results: with `EXEMPLAR_RESULTS_DIR` set, each case writes one record (a
+//! JSON line, the format `exemplar gate` and `exemplar seal` read) to its own
+//! `.jsonl` file there, with the test's root-relative source file and its
+//! steps' facts, and `EXEMPLAR_RUN_ID` as its `run`. `exemplar run -- cargo
+//! test` sets both. A relative directory is taken from the nearest
+//! `exemplar.toml` at or above the working directory (cargo runs each crate's
+//! tests in that crate's directory).
 
 pub mod spec;
 mod step;
@@ -95,30 +97,57 @@ pub fn test_name(example: &ExampleSpec, pinned: &str, row: Option<&RowSpec>) -> 
     }
 }
 
+/// Facts about one step that ran, as reported to the gate.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct StepFacts {
+    pub index: usize,
+    pub keyword: Keyword,
+    pub passed: bool,
+    /// A `Then`, or an `And`/`But` after the first `Then`.
+    pub outcome_step: bool,
+    /// Assertions made through the step's `Step`.
+    pub assertions: usize,
+    /// How many typed values the step has.
+    pub values: usize,
+    /// Which of them an accessor read.
+    pub values_read: Vec<usize>,
+}
+
 /// The result of one case: the example, or one row of it.
 #[derive(Debug, Clone)]
 pub struct CaseResult {
     pub name: String,
     /// `None` when it passed: else the message, starting with the failing step's words.
     pub error: Option<String>,
-    /// Outcome-step values no accessor read: `"THEN <text>: value 0 (Number(2.0))"`.
-    pub unread: Vec<String>,
+    /// The steps that ran, in order (none when the case failed before running any).
+    pub steps: Vec<StepFacts>,
     pub seconds: f64,
+}
+
+impl CaseResult {
+    /// `(step, value)` indexes of outcome-step values no accessor read.
+    pub fn unread(&self) -> Vec<(usize, usize)> {
+        self.steps
+            .iter()
+            .filter(|s| s.outcome_step)
+            .flat_map(|s| (0..s.values).filter(|v| !s.values_read.contains(v)).map(move |v| (s.index, v)))
+            .collect()
+    }
 }
 
 /// How scenarios run and report. `scenario()` uses `Runner::from_env()`.
 #[derive(Debug, Clone, Default)]
 pub struct Runner {
-    /// Write one JUnit file per case here.
-    pub junit_dir: Option<PathBuf>,
-    /// Fail an outcome step that leaves one of its values unread.
-    pub strict_values: bool,
+    /// Write each case's record (one `.jsonl` file per case) here.
+    pub results_dir: Option<PathBuf>,
+    /// The run the records belong to (`EXEMPLAR_RUN_ID`, set by `exemplar run`).
+    pub run_id: Option<String>,
 }
 
 impl Runner {
-    /// `EXEMPLAR_JUNIT_DIR` and `EXEMPLAR_STRICT_VALUES`.
+    /// `EXEMPLAR_RESULTS_DIR` and `EXEMPLAR_RUN_ID`.
     pub fn from_env() -> Runner {
-        let junit_dir = std::env::var_os("EXEMPLAR_JUNIT_DIR").filter(|v| !v.is_empty()).map(|d| {
+        let results_dir = std::env::var_os("EXEMPLAR_RESULTS_DIR").filter(|v| !v.is_empty()).map(|d| {
             let d = PathBuf::from(d);
             if d.is_absolute() {
                 d
@@ -126,8 +155,8 @@ impl Runner {
                 project_root().unwrap_or_default().join(d)
             }
         });
-        let strict_values = std::env::var("EXEMPLAR_STRICT_VALUES").is_ok_and(|v| !v.is_empty() && v != "0");
-        Runner { junit_dir, strict_values }
+        let run_id = std::env::var("EXEMPLAR_RUN_ID").ok().filter(|v| !v.is_empty());
+        Runner { results_dir, run_id }
     }
 
     /// Run a single `Example`; `file` is the test's source file. Returns its result (does not panic).
@@ -137,10 +166,10 @@ impl Runner {
         let mut r = if example.rows.is_some() {
             fail(name, format!("{} is a Scenario Outline: use scenario_rows()", example.id))
         } else {
-            run_case(name, example, pinned, example.steps, steps, self.strict_values)
+            run_case(name, example, pinned, example.steps, steps)
         };
         r.seconds = started.elapsed().as_secs_f64();
-        self.report(&r, example, None, file);
+        self.report(&r, example, pinned, None, file);
         r
     }
 
@@ -154,7 +183,7 @@ impl Runner {
     ) -> Vec<CaseResult> {
         let Some(rows) = example.rows else {
             let r = fail(test_name(example, pinned, None), format!("{} is a single Example: use scenario()", example.id));
-            self.report(&r, example, None, file);
+            self.report(&r, example, pinned, None, file);
             return vec![r];
         };
         let mut out = vec![];
@@ -162,24 +191,24 @@ impl Runner {
             let started = Instant::now();
             let name = test_name(example, pinned, Some(row));
             let mut r = match panic::catch_unwind(AssertUnwindSafe(|| row_steps(row))) {
-                Ok(steps) => run_case(name, example, pinned, row.steps, steps, self.strict_values),
+                Ok(steps) => run_case(name, example, pinned, row.steps, steps),
                 Err(p) => fail(name, format!("building the steps for row {} panicked: {}", row.id, payload(&*p))),
             };
             r.seconds = started.elapsed().as_secs_f64();
-            self.report(&r, example, Some(row), file);
+            self.report(&r, example, pinned, Some(row), file);
             out.push(r);
         }
         out
     }
 
-    fn report(&self, r: &CaseResult, example: &ExampleSpec, row: Option<&RowSpec>, file: &str) {
-        let Some(dir) = &self.junit_dir else { return };
+    fn report(&self, r: &CaseResult, example: &ExampleSpec, pinned: &str, row: Option<&RowSpec>, file: &str) {
+        let Some(dir) = &self.results_dir else { return };
         let file = relative_file(file);
         let case = format!("{}{}", example.id, row.map_or("", |r| r.id));
-        let xml = junit(r, &file);
+        let line = record(self.run_id.as_deref(), r, example, pinned, row, &file);
         let stem: String = format!("{file}--{case}").chars().map(|c| if c.is_ascii_alphanumeric() || c == '-' { c } else { '_' }).collect();
-        if let Err(e) = write_atomic(dir, &format!("{stem}.xml"), &xml) {
-            panic!("exemplar-test: could not write results to {} (EXEMPLAR_JUNIT_DIR): {e}", dir.display());
+        if let Err(e) = write_atomic(dir, &format!("{}.jsonl", unique(stem)), &line) {
+            panic!("exemplar-test: could not write results to {} (EXEMPLAR_RESULTS_DIR): {e}", dir.display());
         }
     }
 }
@@ -220,7 +249,7 @@ impl Runner {
 }
 
 fn fail(name: String, error: String) -> CaseResult {
-    CaseResult { name, error: Some(error), unread: vec![], seconds: 0.0 }
+    CaseResult { name, error: Some(error), steps: vec![], seconds: 0.0 }
 }
 
 fn payload(p: &(dyn std::any::Any + Send)) -> String {
@@ -239,7 +268,6 @@ fn run_case<W>(
     pinned: &str,
     spec_steps: &'static [StepSpec],
     steps: Steps<'_, W>,
-    strict_values: bool,
 ) -> CaseResult {
     if pinned != example.hash {
         return fail(
@@ -290,7 +318,7 @@ fn run_case<W>(
     }
 
     let Steps { mut world, fns } = steps;
-    let mut unread = vec![];
+    let mut facts = vec![];
     let mut seen_then = false;
     for (i, (_, f)) in fns.into_iter().enumerate() {
         let spec = &spec_steps[i];
@@ -299,7 +327,7 @@ fn run_case<W>(
         let step = Step::new(spec);
         let label = format!("{} {}", spec.keyword.as_str().to_uppercase(), spec.text);
         let result = panic::catch_unwind(AssertUnwindSafe(|| f(&mut world, &step)));
-        let mut error = match result {
+        let error = match result {
             Err(p) => Some(payload(&*p)),
             Ok(()) if outcome && step.assertions() == 0 => Some(
                 "SpecMismatch: this step made no assertion: an outcome step must assert through its step \
@@ -308,16 +336,15 @@ fn run_case<W>(
             ),
             Ok(()) => None,
         };
-        if outcome {
-            let missed: Vec<String> = step.unread().into_iter().map(|v| format!("value {v} ({:?})", spec.values[v])).collect();
-            if error.is_none() && strict_values && !missed.is_empty() {
-                error = Some(format!(
-                    "SpecMismatch: this step never read {} (EXEMPLAR_STRICT_VALUES): an outcome step must check the spec's values",
-                    missed.join(", ")
-                ));
-            }
-            unread.extend(missed.into_iter().map(|m| format!("{label}: {m}")));
-        }
+        facts.push(StepFacts {
+            index: i,
+            keyword: spec.keyword,
+            passed: error.is_none(),
+            outcome_step: outcome,
+            assertions: step.assertions(),
+            values: spec.values.len(),
+            values_read: step.read_indices(),
+        });
         if let Some(e) = error {
             let trail: Vec<String> = spec_steps
                 .iter()
@@ -327,10 +354,10 @@ fn run_case<W>(
                     format!("{mark}{} {}", s.keyword.as_str().to_uppercase(), s.text)
                 })
                 .collect();
-            return CaseResult { name, error: Some(format!("{label}\n{e}\n\n{}", trail.join("\n"))), unread, seconds: 0.0 };
+            return CaseResult { name, error: Some(format!("{label}\n{e}\n\n{}", trail.join("\n"))), steps: facts, seconds: 0.0 };
         }
     }
-    CaseResult { name, error: None, unread, seconds: 0.0 }
+    CaseResult { name, error: None, steps: facts, seconds: 0.0 }
 }
 
 /// The nearest directory at or above the working directory holding `exemplar.toml`.
@@ -339,57 +366,95 @@ fn project_root() -> Option<PathBuf> {
     cwd.ancestors().find(|d| d.join("exemplar.toml").is_file()).map(Path::to_path_buf)
 }
 
-/// The test file as the gate wants it: relative to the project root when it is absolute.
+/// The test file as the gate wants it, relative to the project root. `file!()` paths are
+/// relative to the workspace root, which is the working directory or one of its ancestors.
 fn relative_file(file: &str) -> String {
     let p = Path::new(file);
-    if p.is_absolute() {
-        if let Some(rel) = project_root().and_then(|r| p.strip_prefix(r).ok().map(Path::to_path_buf)) {
+    let abs = if p.is_absolute() {
+        Some(p.to_path_buf())
+    } else {
+        std::env::current_dir().ok().and_then(|cwd| cwd.ancestors().map(|a| a.join(p)).find(|c| c.is_file()))
+    };
+    if let (Some(abs), Some(root)) = (abs, project_root()) {
+        if let Ok(rel) = abs.strip_prefix(&root) {
             return rel.to_string_lossy().replace('\\', "/");
         }
     }
     file.replace('\\', "/")
 }
 
-fn esc(s: &str) -> String {
-    let mut o = String::with_capacity(s.len());
+/// A JSON string literal.
+fn js(s: &str) -> String {
+    let mut o = String::with_capacity(s.len() + 2);
+    o.push('"');
     for c in s.chars() {
         match c {
-            '&' => o.push_str("&amp;"),
-            '<' => o.push_str("&lt;"),
-            '>' => o.push_str("&gt;"),
-            '"' => o.push_str("&quot;"),
-            '\n' => o.push_str("&#10;"),
-            '\t' | '\r' => o.push(c),
-            c if (c as u32) < 0x20 => {}
+            '"' => o.push_str("\\\""),
+            '\\' => o.push_str("\\\\"),
+            '\n' => o.push_str("\\n"),
+            '\r' => o.push_str("\\r"),
+            '\t' => o.push_str("\\t"),
+            c if (c as u32) < 0x20 => o.push_str(&format!("\\u{:04x}", c as u32)),
             c => o.push(c),
         }
     }
+    o.push('"');
     o
 }
 
-fn junit(r: &CaseResult, file: &str) -> String {
-    let failures = usize::from(r.error.is_some());
-    let mut x = String::from("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n");
-    x.push_str(&format!(
-        "<testsuites tests=\"1\" failures=\"{failures}\">\n<testsuite name=\"exemplar-test\" tests=\"1\" failures=\"{failures}\" skipped=\"0\">\n"
-    ));
-    x.push_str(&format!(
-        "<testcase name=\"{}\" classname=\"{}\" file=\"{}\" time=\"{:.3}\">\n",
-        esc(&r.name),
-        esc(file),
-        esc(file),
-        r.seconds
-    ));
-    if let Some(e) = &r.error {
-        let first = e.lines().next().unwrap_or("");
-        x.push_str(&format!("<failure message=\"{}\">{}</failure>\n", esc(first), esc(e)));
+fn opt(s: Option<&str>) -> String {
+    s.map_or_else(|| "null".to_string(), js)
+}
+
+/// One case's record: a single JSON line in the format `exemplar gate` reads.
+pub fn record(run: Option<&str>, r: &CaseResult, example: &ExampleSpec, pinned: &str, row: Option<&RowSpec>, file: &str) -> String {
+    let at = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis()).unwrap_or(0);
+    let steps: Vec<String> = r
+        .steps
+        .iter()
+        .map(|s| {
+            let read: Vec<String> = s.values_read.iter().map(|v| v.to_string()).collect();
+            format!(
+                "{{\"index\":{},\"keyword\":{},\"outcome\":\"{}\",\"outcome_step\":{},\"assertions\":{},\"values\":{},\"values_read\":[{}]}}",
+                s.index,
+                js(s.keyword.as_str()),
+                if s.passed { "passed" } else { "failed" },
+                s.outcome_step,
+                s.assertions,
+                s.values,
+                read.join(",")
+            )
+        })
+        .collect();
+    format!(
+        "{{\"version\":1,\"run\":{},\"sdk\":{},\"case\":{},\"example\":{},\"row\":{},\"pin\":{},\"title\":{},\"file\":{},\"outcome\":\"{}\",\"message\":{},\"at\":{at},\"steps\":[{}]}}\n",
+        opt(run),
+        js(concat!("exemplar-test ", env!("CARGO_PKG_VERSION"))),
+        js(&format!("{}{}", example.id, row.map_or("", |r| r.id))),
+        js(example.id),
+        opt(row.map(|r| r.id)),
+        js(pinned),
+        js(example.title),
+        js(file),
+        if r.error.is_some() { "failed" } else { "passed" },
+        js(r.error.as_deref().unwrap_or("")),
+        steps.join(",")
+    )
+}
+
+/// `stem`, or `stem~2`, `stem~3`... when this process already wrote it (two tests claiming one case in one file).
+fn unique(stem: String) -> String {
+    use std::collections::HashMap;
+    use std::sync::{Mutex, OnceLock};
+    static SEEN: OnceLock<Mutex<HashMap<String, usize>>> = OnceLock::new();
+    let mut seen = SEEN.get_or_init(Default::default).lock().unwrap_or_else(|e| e.into_inner());
+    let n = seen.entry(stem.clone()).or_insert(0);
+    *n += 1;
+    if *n == 1 {
+        stem
+    } else {
+        format!("{stem}~{n}")
     }
-    if !r.unread.is_empty() {
-        let lines: Vec<String> = r.unread.iter().map(|u| format!("exemplar: unread value: {u}")).collect();
-        x.push_str(&format!("<system-out>{}</system-out>\n", esc(&lines.join("\n"))));
-    }
-    x.push_str("</testcase>\n</testsuite>\n</testsuites>\n");
-    x
 }
 
 fn write_atomic(dir: &Path, name: &str, content: &str) -> std::io::Result<()> {

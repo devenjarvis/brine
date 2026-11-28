@@ -1,6 +1,6 @@
 use clap::{Parser, Subcommand};
 use exemplar_core::{
-    checklist, config::Config, fmt, gate, gen_rust, gen_ts, lint, load_specs, model::Spec, resolve, scaffold, seal,
+    checklist, config::Config, fmt, gate, gen_rust, gen_ts, lint, load_specs, model::Spec, resolve, results, scaffold, seal,
 };
 use std::path::PathBuf;
 use std::process::ExitCode;
@@ -58,6 +58,13 @@ enum Cmd {
         /// Seal files whose cases pass (or have no result) too; recorded as `green`.
         #[arg(long)]
         allow_green: bool,
+    },
+    /// Run a test command as a new run: a fresh results directory and run ID for the SDKs
+    /// (EXEMPLAR_RESULTS_DIR, EXEMPLAR_RUN_ID), recorded as the latest run when it exits.
+    Run {
+        /// The command and its arguments, after `--`: `exemplar run -- cargo test`.
+        #[arg(trailing_var_arg = true, allow_hyphen_values = true, required = true, value_name = "COMMAND")]
+        command: Vec<String>,
     },
     /// Every example passes, current and sealed, at every layer it names.
     Gate {
@@ -228,6 +235,7 @@ fn run(cli: Cli) -> Result<ExitCode, String> {
             }
             Ok(if out.refused.is_empty() { ExitCode::SUCCESS } else { ExitCode::FAILURE })
         }
+        Cmd::Run { command } => run_command(&cfg, &command),
         Cmd::Gate { report, seals } => {
             let specs = specs(&cfg)?;
             let all = all_resolved(&specs);
@@ -243,5 +251,60 @@ fn run(cli: Cli) -> Result<ExitCode, String> {
             }
             Ok(if rep.passed() { ExitCode::SUCCESS } else { ExitCode::FAILURE })
         }
+    }
+}
+
+/// Runs kept under `<results dir>/runs`, newest first; older ones are removed.
+const KEEP_RUNS: usize = 5;
+
+fn run_command(cfg: &Config, command: &[String]) -> Result<ExitCode, String> {
+    let dir = results::results_dir(cfg);
+    let id = results::new_run_id();
+    let run_rel = format!("{}/{id}", results::RUNS);
+    let run_dir = dir.join(&run_rel);
+    if run_dir.exists() {
+        return Err(format!("{} already exists", run_dir.display()));
+    }
+    std::fs::create_dir_all(&run_dir).map_err(|e| format!("{}: {e}", run_dir.display()))?;
+    let run_dir = run_dir.canonicalize().map_err(|e| format!("{}: {e}", run_dir.display()))?;
+    let started = results::now_ms();
+    let status = std::process::Command::new(&command[0])
+        .args(&command[1..])
+        .env("EXEMPLAR_RESULTS_DIR", &run_dir)
+        .env("EXEMPLAR_RUN_ID", &id)
+        .status()
+        .map_err(|e| format!("could not run `{}`: {e}", command[0]))?;
+    let manifest = results::RunManifest {
+        version: results::VERSION,
+        run: id.clone(),
+        dir: run_rel,
+        command: command.to_vec(),
+        started,
+        finished: results::now_ms(),
+        exit_code: status.code(),
+    };
+    let json = serde_json::to_string_pretty(&manifest).unwrap() + "\n";
+    let latest = dir.join(results::LATEST);
+    results::write_atomic(&latest, &json).map_err(|e| format!("{}: {e}", latest.display()))?;
+    prune_runs(&dir.join(results::RUNS), &id);
+    let cases = std::fs::read_dir(&run_dir)
+        .map(|d| d.filter_map(Result::ok).filter(|e| e.path().extension().is_some_and(|x| x == "jsonl")).count())
+        .unwrap_or(0);
+    eprintln!("exemplar run {id}: {cases} results file(s) in {}/{}", cfg.results.dir, manifest.dir);
+    Ok(match status.code() {
+        Some(0) => ExitCode::SUCCESS,
+        Some(c) => ExitCode::from(u8::try_from(c).unwrap_or(1)),
+        None => ExitCode::FAILURE,
+    })
+}
+
+/// Remove all but the newest `KEEP_RUNS` run directories (IDs sort by time); never `current`.
+fn prune_runs(runs: &std::path::Path, current: &str) {
+    let Ok(entries) = std::fs::read_dir(runs) else { return };
+    let mut ids: Vec<String> =
+        entries.filter_map(Result::ok).filter(|e| e.path().is_dir()).map(|e| e.file_name().to_string_lossy().into_owned()).collect();
+    ids.sort_by(|a, b| b.cmp(a));
+    for old in ids.iter().skip(KEEP_RUNS).filter(|i| *i != current) {
+        let _ = std::fs::remove_dir_all(runs.join(old));
     }
 }

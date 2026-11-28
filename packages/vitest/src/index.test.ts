@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { bindSteps, checkPinned, runSteps, testName, SpecMismatchError, type ExampleSpec } from './index';
+import {
+	bindSteps,
+	checkPinned,
+	runSteps,
+	testName,
+	trackValues,
+	SpecMismatchError,
+	type ExampleSpec,
+	type StepFacts
+} from './index';
 
 const EX = {
 	id: 'PICK-INV-002',
@@ -173,5 +182,80 @@ describe('runSteps', () => {
 				expect(1).toBe(1);
 			});
 		});
+	});
+});
+
+describe('trackValues', () => {
+	const tracked = (values: readonly (string | number)[]) => {
+		const read = new Set<number>();
+		return { values: trackValues(values, read), read: () => [...read].sort() };
+	};
+
+	it('marks index 0 read through array destructuring, which goes through the iterator', () => {
+		const t = tracked([20, 'x']);
+		const [first] = t.values;
+		expect(first).toBe(20);
+		expect(t.read()).toEqual([0]);
+	});
+
+	it('marks each index read by indexing, spreading and iterating, but not by length', () => {
+		const t = tracked([1, 2, 3]);
+		expect(t.values.length).toBe(3);
+		expect(t.read()).toEqual([]);
+		expect(t.values[2]).toBe(3);
+		expect(t.read()).toEqual([2]);
+		expect([...t.values]).toEqual([1, 2, 3]);
+		expect(t.read()).toEqual([0, 1, 2]);
+	});
+
+	it('marks a skipped destructuring slot read too: the iterator reads it', () => {
+		const t = tracked([1, 2]);
+		const [, second] = t.values;
+		expect(second).toBe(2);
+		expect(t.read()).toEqual([0, 1]);
+	});
+});
+
+describe('step facts', () => {
+	it('records assertions and values read per step, through parameter destructuring', async () => {
+		const facts: StepFacts[] = [];
+		await runSteps(
+			bindSteps(EX.steps, (s) => {
+				s.given(({ values: [boxes] }) => void boxes);
+				s.when(() => {});
+				s.then(() => {
+					expect(1).toBe(1);
+					expect(2).toBe(2);
+				});
+				s.and(() => expect(-1).toBe(-1));
+			}),
+			facts
+		);
+		expect(facts.map((f) => [f.index, f.keyword, f.outcome, f.outcome_step, f.assertions, f.values, f.values_read])).toEqual([
+			[0, 'Given', 'passed', false, 0, 1, [0]],
+			[1, 'When', 'passed', false, 0, 1, []],
+			[2, 'Then', 'passed', true, 2, 0, []],
+			// The And hardcodes -1 instead of reading it: the gate's require_values_read sees this.
+			[3, 'And', 'passed', true, 1, 1, []]
+		]);
+	});
+
+	it('records the failing step last', async () => {
+		const facts: StepFacts[] = [];
+		await runSteps(
+			bindSteps(EX.steps, (s) => {
+				s.given(() => {});
+				s.when(({ values }) => {
+					throw new Error(`boom ${values[0]}`);
+				});
+				s.then(() => expect(1).toBe(1));
+				s.and(() => expect(1).toBe(1));
+			}),
+			facts
+		).catch(() => {});
+		expect(facts.map((f) => [f.outcome, f.values_read])).toEqual([
+			['passed', []],
+			['failed', [0]]
+		]);
 	});
 });

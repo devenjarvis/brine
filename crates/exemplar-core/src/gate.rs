@@ -1,9 +1,16 @@
 //! `exemplar gate`: every approved example has a passing, current, sealed test
 //! at every layer it names.
 //!
-//! Tests are found in JUnit XML (any runner writes it; see `results`). A test counts
-//! for a case when its name contains `<ID>[row]@<hash>`, e.g. `PICK-LEAD-001a@edbb: ...`.
-//! Its layer comes from its file, matched against `[[layer]]` globs.
+//! Results come from the exemplar SDKs' records (structured: case, pin, file, step
+//! facts) and, as a fallback, JUnit XML whose test names contain `<ID>[row]@<hash>`;
+//! see `results`. A test's layer comes from its file, matched against `[[layer]]` globs.
+//!
+//! The policy on step facts lives here, applied the same way to every SDK:
+//! with `require_assertions`, a passing case whose outcome step (a `Then`, and every
+//! `And`/`But` after the first `Then`, worked out from the spec) made no assertion is
+//! `unasserted`; with `require_values_read`, one whose outcome step left a typed value
+//! unread is `unread`. JUnit results carry no step facts, so under either policy a case
+//! known only from JUnit gets that status too.
 //!
 //! Seals come from the manifest (`exemplar.seals.json`, see `seal`): a test file whose
 //! digest differs is `modified`; one absent from it is `unsealed` when `require_seal`.
@@ -11,7 +18,7 @@
 //! (or `--allow-green` waiver) in its file's entry is `unproven`.
 
 use crate::config::Config;
-use crate::resolve::Resolved;
+use crate::resolve::{Resolved, ResolvedStep};
 use crate::results::{self, Outcome, TestCase};
 use crate::seal::{self, Manifest, SealState};
 use serde::Serialize;
@@ -30,6 +37,10 @@ pub enum Status {
     Unsealed,
     /// No failing run was recorded when the test was sealed.
     Unproven,
+    /// An outcome step made no assertion (`require_assertions`).
+    Unasserted,
+    /// An outcome step did not read all its typed values (`require_values_read`).
+    Unread,
 }
 
 impl Status {
@@ -58,6 +69,8 @@ pub struct Warning {
 pub struct GateReport {
     pub results: Vec<CaseResult>,
     pub warnings: Vec<Warning>,
+    /// The latest `exemplar run`'s ID, when one was recorded.
+    pub run: Option<String>,
     pub examples: usize,
     /// Failures that are not about one case (no specs, no examples).
     pub problems: Vec<String>,
@@ -77,29 +90,34 @@ impl GateReport {
 
 /// `seals`: the manifest to check against; defaults to `exemplar.seals.json` under the root.
 pub fn gate(cfg: &Config, examples: &[Resolved], seals: Option<&Path>) -> Result<GateReport, String> {
-    let (tests, any_results) = results::load(cfg)?;
-    let mut warnings = vec![];
-    if !any_results {
-        warnings.push(Warning { message: format!("no JUnit results found for {:?}; run the tests first", cfg.results.junit) });
+    let loaded = results::load(cfg)?;
+    let tests = &loaded.tests;
+    let mut warnings: Vec<Warning> = loaded.warnings.iter().map(|m| Warning { message: m.clone() }).collect();
+    if !loaded.any {
+        warnings.push(Warning {
+            message: format!(
+                "no results found (SDK results in {:?}, JUnit {:?}); run the tests first (`exemplar run -- <command>`)",
+                cfg.results.dir, cfg.results.junit
+            ),
+        });
     }
 
     // case -> layer -> tests that claim it
     let mut claims: BTreeMap<(String, String), Vec<(&TestCase, String)>> = BTreeMap::new();
     let known_cases: BTreeSet<String> = examples.iter().flat_map(|e| e.cases()).collect();
     let mut files_with_cases: BTreeSet<String> = BTreeSet::new();
-    for t in &tests {
-        for (case, hash) in results::claims(&t.name) {
-            let Some(layer) = cfg.layer_of(&t.file) else {
-                warnings.push(Warning { message: format!("{}: no [[layer]] matches {}", case, t.file) });
-                continue;
-            };
-            if !known_cases.contains(&case) {
-                warnings.push(Warning { message: format!("{case} in {} is not in any spec (removed or renamed?)", t.file) });
-                continue;
-            }
-            files_with_cases.insert(t.file.clone());
-            claims.entry((case, layer)).or_default().push((t, hash));
+    for t in tests {
+        let case = t.case.clone();
+        let Some(layer) = cfg.layer_of(&t.file) else {
+            warnings.push(Warning { message: format!("{}: no [[layer]] matches {}", case, t.file) });
+            continue;
+        };
+        if !known_cases.contains(&case) {
+            warnings.push(Warning { message: format!("{case} in {} is not in any spec (removed or renamed?)", t.file) });
+            continue;
         }
+        files_with_cases.insert(t.file.clone());
+        claims.entry((case, layer)).or_default().push((t, t.pin.clone()));
     }
 
     let manifest_path = seals.map(Path::to_path_buf).unwrap_or_else(|| cfg.root.join(seal::MANIFEST_NAME));
@@ -157,6 +175,14 @@ pub fn gate(cfg: &Config, examples: &[Resolved], seals: Option<&Path>) -> Result
                                     }
                                 }
                             }
+                            // Sealed and proven: now the step policy, on every current test.
+                            if verdict.0 == Status::Pass {
+                                if let Some((st, d, f)) = current.iter().find_map(|(t, _)| {
+                                    policy(cfg, case_steps(ex, &case), t).map(|(st, d)| (st, d, t.file.clone()))
+                                }) {
+                                    verdict = (st, d, Some(f));
+                                }
+                            }
                             verdict
                         }
                     }
@@ -171,7 +197,78 @@ pub fn gate(cfg: &Config, examples: &[Resolved], seals: Option<&Path>) -> Result
         let files = cfg.find(&cfg.specs).len();
         problems.push(format!("no examples to check: {files} spec file(s) matched `specs` {:?}", cfg.specs));
     }
-    Ok(GateReport { results, warnings, examples: examples.len(), problems, lint: vec![] })
+    problems.extend(loaded.problems);
+    Ok(GateReport { results, warnings, run: loaded.run.map(|r| r.run), examples: examples.len(), problems, lint: vec![] })
+}
+
+/// The spec's steps for one case: the example's, or its row's.
+fn case_steps<'a>(ex: &'a Resolved, case: &str) -> &'a [ResolvedStep] {
+    match &ex.rows {
+        None => &ex.steps,
+        Some(rows) => rows.iter().find(|r| format!("{}{}", ex.id, r.id) == case).map_or(&ex.steps, |r| &r.steps),
+    }
+}
+
+/// The step policy for a passing test: the first violation, if any.
+/// Outcome steps are worked out from the spec, not taken from the SDK.
+fn policy(cfg: &Config, spec: &[ResolvedStep], t: &TestCase) -> Option<(Status, String)> {
+    if !cfg.require_assertions && !cfg.require_values_read {
+        return None;
+    }
+    let first = if cfg.require_assertions { Status::Unasserted } else { Status::Unread };
+    let Some(facts) = &t.steps else {
+        return Some((first, format!("no step facts: {} is JUnit, not an exemplar SDK's results", t.source)));
+    };
+    let mut seen_then = false;
+    let outcome: Vec<bool> = spec
+        .iter()
+        .map(|s| {
+            seen_then |= s.keyword == "Then";
+            seen_then
+        })
+        .collect();
+    let label = |i: usize| format!("{} {}", spec[i].keyword.to_uppercase(), spec[i].text);
+    if cfg.require_assertions {
+        for (i, _) in spec.iter().enumerate().filter(|(i, _)| outcome[*i]) {
+            match facts.iter().find(|f| f.index == i) {
+                None => return Some((Status::Unasserted, format!("{}: not reported by the SDK", label(i)))),
+                Some(f) if f.assertions.is_none() => {
+                    return Some((Status::Unasserted, format!("{}: the SDK could not count its assertions", label(i))))
+                }
+                Some(f) if f.assertions == Some(0) => return Some((Status::Unasserted, format!("{}: made no assertion", label(i)))),
+                Some(_) => {}
+            }
+        }
+    }
+    if cfg.require_values_read {
+        for (i, s) in spec.iter().enumerate().filter(|(i, _)| outcome[*i]) {
+            let Some(f) = facts.iter().find(|f| f.index == i) else {
+                return Some((Status::Unread, format!("{}: not reported by the SDK", label(i))));
+            };
+            if f.values != s.values.len() {
+                return Some((Status::Unread, format!("{}: the SDK reported {} value(s), the spec has {}", label(i), f.values, s.values.len())));
+            }
+            let unread: Vec<String> = (0..s.values.len())
+                .filter(|v| !f.values_read.contains(v))
+                .map(|v| format!("value {v} ({})", value_text(&s.values[v])))
+                .collect();
+            if !unread.is_empty() {
+                return Some((Status::Unread, format!("{}: never read {}", label(i), unread.join(", "))));
+            }
+        }
+    }
+    None
+}
+
+fn value_text(v: &crate::values::Value) -> String {
+    use crate::values::Value;
+    match v {
+        Value::String(s) => format!("{s:?}"),
+        Value::Money(c) => format!("money {c}"),
+        Value::Date(d) => format!("date {d}"),
+        Value::Time(t) => format!("time {t}"),
+        Value::Number(n) => format!("{n}"),
+    }
 }
 
 /// One line of a failure message: whitespace collapsed, the SDK's step trail dropped, cut at 160 chars.
@@ -221,6 +318,9 @@ pub fn render(report: &GateReport) -> String {
     for w in &report.warnings {
         out.push_str(&format!("  warn  {}\n", w.message));
     }
+    if let Some(run) = &report.run {
+        out.push_str(&format!("  run   {run} (latest `exemplar run`)\n"));
+    }
     let total = by_example.len();
     out.push_str(&format!(
         "\n{ok_examples} of {total} example-layer pairs pass; {problems} case(s) need work across {} examples.\n",
@@ -230,5 +330,8 @@ pub fn render(report: &GateReport) -> String {
 }
 
 pub fn write_json(report: &GateReport, path: &Path) -> std::io::Result<()> {
+    if let Some(dir) = path.parent().filter(|d| !d.as_os_str().is_empty()) {
+        std::fs::create_dir_all(dir)?;
+    }
     std::fs::write(path, serde_json::to_string_pretty(report).unwrap())
 }

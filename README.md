@@ -32,8 +32,8 @@ scenario(PICK_INV_002, '85fe', (s) => {
 | --- | --- |
 | `crates/exemplar-core` | Parser, linter, formatter, resolver, TS and Rust generators, scaffold, seal, gate. A library, so every front end reads specs the same way. |
 | `crates/exemplar-cli` | The `exemplar` binary. |
-| `crates/exemplar-test` | The Rust SDK: `scenario()` / `scenario_rows()` for `cargo test`, writing JUnit for the gate. See [Rust SDK](#rust-sdk). |
-| `packages/vitest` | `@exemplar/vitest`: `scenario()` / `scenario.rows()` for Vitest. Outcome steps (`Then`, and `And`/`But` after it) must assert: one that calls no `expect` fails the test. |
+| `crates/exemplar-test` | The Rust SDK: `scenario()` / `scenario_rows()` for `cargo test`, reporting each case to the gate. See [Rust SDK](#rust-sdk). |
+| `packages/vitest` | `@exemplar/vitest`: `scenario()` / `scenario.rows()` for Vitest, reporting each case to the gate. Outcome steps (`Then`, and `And`/`But` after it) must assert: one that calls no `expect` fails the test. |
 | `specs/` | Exemplar's own specs, tested with the Rust SDK and gated in CI. See [Dogfooding](#dogfooding). |
 | `conformance/cases` | Golden inputs and outputs every implementation must match. |
 | `conformance/gherkin` | Checks every conformance file with Cucumber's own Gherkin parser. |
@@ -62,9 +62,9 @@ tooling all read them. Exemplar reads the same files strictly:
 
 Each example has a 4-character hash over its own text and its rule's text,
 including the rule's `Always:` and `Not:` lines. A test pins the hash it was
-written against: `scenario(EXAMPLE, '85fe', ...)`. Tests are named
-`<ID>[row]@<pinned hash>: <title>`, so an edit to an example or its rule makes
-the gate report its tests `stale`, and the test itself fails with a
+written against: `scenario(EXAMPLE, '85fe', ...)`. The SDK reports the pin
+with each result (and names the test `<ID>[row]@<pinned hash>: <title>`), so an
+edit to an example or its rule makes the gate report its tests `stale`, and the test itself fails with a
 `SpecMismatchError` until someone reviews it against the spec and re-pins it.
 Regenerating the module never changes a pin.
 
@@ -78,11 +78,12 @@ Regenerating the module never changes a pin.
 | `exemplar checklist [ID-prefix]` | The tester's grounding: rules first, then examples. |
 | `exemplar show [ID-prefix] [--rules]` | Examples with hashes, or just the rules. |
 | `exemplar scaffold <ID> --out <file> [--write]` | A test skeleton using the SDK: Rust when `<file>` ends in `.rs`, else TypeScript. |
+| `exemplar run -- <command…>` | Runs the tests as a new run: a fresh results directory and run ID for the SDKs, recorded as the latest run. Exits with the command's code. |
 | `exemplar seal <files> [--allow-green]` | Records finished test files in `exemplar.seals.json`, with proof each case failed first. Later edits show as `modified`. |
 | `exemplar gate [--report out.json] [--seals path]` | Every example passes at every layer it names. |
 
-`exemplar gate` reads JUnit XML (any runner can write it) and reports each
-case as:
+`exemplar gate` reads the SDKs' results (see [Results](#results)), with JUnit
+XML as a fallback for tests that use no SDK, and reports each case as:
 
 - `pass`: a current, sealed test passed.
 - `missing`: no test for this case at this layer.
@@ -92,6 +93,116 @@ case as:
 - `modified`: a test file's digest differs from the seal manifest.
 - `unsealed`: a test file is not in the manifest (when `require_seal`).
 - `unproven`: no failing run was recorded when the test was sealed (when `require_red`).
+- `unasserted`: an outcome step made no assertion, or its count is unknown (when `require_assertions`).
+- `unread`: an outcome step did not read all its typed values (when `require_values_read`).
+
+A case is checked in that order and gets the first status that applies.
+
+## Results
+
+Every case runs through an SDK's `scenario()`, so the SDKs report: facts, in
+one format, the same for every SDK. The gate holds the policy.
+
+```bash
+exemplar run -- cargo test --workspace        # or: exemplar run -- npx vitest run
+exemplar gate
+```
+
+`exemplar run` creates `<dir>/runs/<run id>/` (`dir` is `[results] dir`,
+default `.exemplar/results`), runs the command with `EXEMPLAR_RESULTS_DIR` set
+to it (absolute) and `EXEMPLAR_RUN_ID` set to the ID, and when the command
+exits, failing or not (seal needs red runs), writes `<dir>/latest.json`:
+
+```json
+{ "version": 1, "run": "1764324915123-4242", "dir": "runs/1764324915123-4242",
+  "command": ["cargo", "test"], "started": 1764324915123, "finished": 1764324921007, "exit_code": 0 }
+```
+
+The five newest runs are kept. With several SDKs in one project, run them in
+one command (`exemplar run -- sh -c 'cargo test && npx vitest run'`): only the
+latest run counts.
+
+### Results format
+
+Each SDK writes one JSON object per line (JSONL), one record per case, each in
+its own `.jsonl` file in `EXEMPLAR_RESULTS_DIR` (written to a temporary file,
+then renamed), so parallel workers and processes never share a file:
+
+```json
+{"version":1,"run":"1764324915123-4242","sdk":"exemplar-test 0.1.0","case":"PICK-SEAT-001","example":"PICK-SEAT-001","row":null,
+ "pin":"6a8a","title":"Booking the last seat","file":"src/seat.rs","outcome":"passed","message":"","at":1764324916001,
+ "steps":[{"index":3,"keyword":"And","outcome":"passed","outcome_step":true,"assertions":1,"values":2,"values_read":[0,1]}]}
+```
+
+(shown on two lines; a record is one line.)
+
+| Field | Meaning |
+| --- | --- |
+| `version` | `1`. |
+| `run` | `EXEMPLAR_RUN_ID`, or `null` outside `exemplar run`. |
+| `sdk` | Which SDK wrote it. |
+| `case`, `example`, `row` | `case` is `example` plus `row` (`PICK-LEAD-001a`); `row` is `null` for a single `Example`. |
+| `pin` | The hash the test pinned. Not the spec's: the gate compares them (`stale`). |
+| `title` | The example's title. |
+| `file` | The test file, relative to the project root (the nearest `exemplar.toml`), `/` separators. |
+| `outcome`, `message` | `passed`, `failed` or `skipped`; the failure message. |
+| `at` | When the case finished, milliseconds since the Unix epoch. |
+| `steps` | The steps that ran, in order; empty when the case failed before any ran (stale pin, steps out of order). |
+| `steps[].assertions` | Assertions the step made; `null` if the SDK could not tell. |
+| `steps[].values`, `values_read` | How many typed values the step has, and the indexes the test read. |
+| `steps[].outcome_step` | The SDK's view of whether it is an outcome step. The gate works this out from the spec. |
+
+Unknown fields, another `version`, and a `case` that is not `example` plus
+`row` are errors, naming the file and line. Parsing lives in `exemplar-core`
+(`results`), shared by the gate and seal.
+
+### Where results come from
+
+- **The latest run**: the records in `latest.json`'s directory whose `run` is
+  its ID. A record there with another `run` is ignored, with a warning.
+- **Loose records**: `.jsonl` files directly in `[results] dir`, written when
+  you set `EXEMPLAR_RESULTS_DIR` yourself (a relative path is taken from the
+  project root). For each case and test file reported by both, the group (run
+  or loose) that finished last wins; within a group every record counts.
+- **JUnit** (`[results] junit`), for tests that use no SDK: a test counts for a
+  case when its name contains `<ID>[row]@<hash>`. A JUnit test for a case and
+  file that an SDK record already reports is dropped: it is the same test,
+  reported twice (a runner's own JUnit reporter).
+
+With `[results] require_run = true`, only the latest run counts: loose records
+are ignored, JUnit files older than the run's start are ignored, and with no
+run recorded the gate fails and seal refuses. Stale or hand-written files then
+do not count.
+
+### Step policy
+
+`require_assertions` and `require_values_read` (top level of `exemplar.toml`)
+are checked by the gate on a passing case's step facts, the same way whatever
+SDK wrote them. Outcome steps are a `Then` and every `And`/`But` after the
+first `Then`, taken from the spec.
+
+- `require_assertions`: each outcome step made at least one assertion. The
+  SDKs also fail such a step at runtime; the gate checks it from the facts
+  too, and fails an unknown count (Vitest under `test.concurrent`).
+- `require_values_read`: each outcome step read every one of its typed
+  values. This catches a `Then` that hardcodes `0` instead of checking the
+  spec's `0`. Only the gate enforces it; the test does not fail. Values that
+  are bare words (`hidden`, `pending`) are not typed values, so it cannot see
+  them.
+
+JUnit carries no step facts, so with either policy on, a case known only from
+JUnit is `unasserted` (or `unread`), with a detail saying so.
+
+## Vitest SDK
+
+`@exemplar/vitest` reports the same facts. Each step's `values` is a Proxy that
+notes the indexes read, so destructuring (`({ values: [boxes] })`), indexing
+and spreading all count; `values.length` does not. Assertions per step are
+Vitest's `expect.getState().assertionCalls` before and after the step. With
+`EXEMPLAR_RESULTS_DIR` set (`exemplar run -- npx vitest run`), each case
+writes its record with the test file (`expect.getState().testPath`) relative
+to the nearest `exemplar.toml`. A test skipped with `{ skip: true }` never runs
+its body, so it reports nothing and the gate shows it `missing`.
 
 ## Rust SDK
 
@@ -128,32 +239,33 @@ fn pick_inv_002() {
   the Vitest SDK.
 - An outcome step (`Then`, and `And`/`But` after it) must assert through its
   `Step`. A plain `assert!` still works, but it does not count.
-- An outcome step that never reads one of its own values is noted in the JUnit
-  output (`exemplar: unread value: ...`). With `EXEMPLAR_STRICT_VALUES=1` it
-  fails. This catches a `Then` that hardcodes `0` instead of checking the
-  spec's `0`. Values that are bare words (`hidden`, `pending`) are not typed
-  values, so this check cannot see them.
+- Each step reports its facts: the assertions it made, how many typed values
+  it has, and which an accessor read (`s.values()` reads them all). The gate's
+  `require_values_read` fails a case whose outcome step left one unread (see
+  [Step policy](#step-policy)). Row cells read through `row.str("column")`
+  do not count as reading the step's values: read them through `s`.
 - `scenario_rows(&EX, "hash", |row| Steps::new(...)...)` runs every row of an
   outline as its own case (`PICK-LEAD-001a`, ...). `row.str("column")` and the
   other row accessors read the row's cells.
 
-libtest has no JUnit output on stable, so the SDK writes its own. With
-`EXEMPLAR_JUNIT_DIR` set, each case writes one JUnit file there, named
-`<ID>[row]@<pin>: <title>`, with the test's source file (from
-`#[track_caller]`). A relative directory is resolved from the nearest
-`exemplar.toml`. Point `[results] junit` at it, and clear it before each run,
-because a deleted test leaves its last file behind.
+With `EXEMPLAR_RESULTS_DIR` set (`exemplar run -- cargo test` sets it), each
+case writes its record (see [Results format](#results-format)) with the
+test's source file from `#[track_caller]`, made relative to the project root.
+A relative directory is resolved from the nearest `exemplar.toml`. The SDK
+writes no JUnit: libtest has none on stable, and one format keeps one source
+per case.
 
 ## Dogfooding
 
 Exemplar specs its own behaviour in `specs/`. The root `exemplar.toml` maps
 `crates/exemplar-core/tests/spec_*.rs` to layer `core` and
-`crates/exemplar-cli/tests/spec_*.rs` to `cli`. CI runs `cargo test` with
-`EXEMPLAR_JUNIT_DIR=reports/junit`, then `exemplar fmt --check`,
+`crates/exemplar-cli/tests/spec_*.rs` to `cli`, and turns on `require_run`,
+`require_assertions` and `require_values_read`. CI runs
+`exemplar run -- cargo test --workspace`, then `exemplar fmt --check`,
 `exemplar gen rust --check` and `exemplar gate`.
 
 ```bash
-rm -rf reports && EXEMPLAR_JUNIT_DIR=reports/junit cargo test --workspace
+cargo run -q -p exemplar-cli -- run -- cargo test --workspace
 cargo run -q -p exemplar-cli -- gate
 ```
 
@@ -179,13 +291,15 @@ File paths are sorted and the file ends in a newline, so diffs are stable. A
 ignores whitespace (format before sealing); no line of a test file is excluded.
 
 The tester seals after a red run: write the tests, run them with no
-implementation (they must fail), then `exemplar seal`. Seal reads the JUnit
-results from `[results]`; every case in a sealed file that failed is recorded in
+implementation (they must fail) through `exemplar run`, then `exemplar seal`.
+Seal reads the same results as the gate (see [Where results come
+from](#where-results-come-from); with `require_run`, only the latest run's);
+every case in a sealed file that failed is recorded in
 `red` as `<case>@<hash>`. A case that passed, was skipped or has no result makes
 seal refuse that file (a test that passes before the implementation exists proves
 nothing), unless `--allow-green` is given; those cases go in `green`, visible in
 the manifest diff (use it for an example that describes behaviour that already
-exists). With no JUnit results at all, seal errors; `--allow-green` then records
+exists). With no results at all, seal errors; `--allow-green` then records
 nothing as red.
 
 Protect the manifest separately from the test files: put `exemplar.seals.json`
@@ -208,6 +322,8 @@ hold no examples, so it cannot pass on nothing.
 specs = ["specs/**/*.feature"]
 require_seal = true
 require_red = true   # a passing case needs a failing run recorded at seal time
+require_assertions = true    # every outcome step asserted (from the SDKs' step facts)
+require_values_read = true   # every outcome step read all its typed values
 
 [[layer]]            # first match wins: narrower globs first
 name = "ui"
@@ -218,6 +334,9 @@ name = "api"
 tests = ["workers/api/src/**/*.test.ts"]
 
 [results]
+dir = ".exemplar/results"   # SDK results; `exemplar run` puts runs/<id> here (the default)
+require_run = true          # only the latest `exemplar run` counts
+# JUnit, for tests that use no SDK:
 junit = ["reports/junit/*.xml"]
 # Runners started in a sub-package report paths relative to it:
 base = { "reports/junit/worker.xml" = "workers/api" }

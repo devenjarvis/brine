@@ -1,4 +1,7 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
 // Capture what scenario() registers instead of running it as a real test.
 const registered: Array<{ name: string; body: () => Promise<void> }> = [];
@@ -68,5 +71,78 @@ describe('scenario with a pinned hash', () => {
 			'SHOP-001b@0000: Buying one thing (row b)'
 		]);
 		for (const r of registered) await expect(r.body()).rejects.toBeInstanceOf(SpecMismatchError);
+	});
+});
+
+describe('results records', () => {
+	let dir = '';
+	beforeEach(() => {
+		dir = mkdtempSync(join(tmpdir(), 'exemplar-vitest-'));
+		vi.stubEnv('EXEMPLAR_RESULTS_DIR', dir);
+		vi.stubEnv('EXEMPLAR_RUN_ID', 'run-7');
+	});
+	afterEach(() => {
+		vi.unstubAllEnvs();
+		rmSync(dir, { recursive: true, force: true });
+	});
+
+	const records = () =>
+		readdirSync(dir)
+			.sort()
+			.map((f) => ({ f, lines: readFileSync(join(dir, f), 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)) }));
+
+	it('writes one record per case with the run, the root-relative file and step facts', async () => {
+		scenario(SINGLE, '85fe', (s) => {
+			s.when(({ values: [n] }) => void n);
+			s.then(() => expect(1).toBe(1));
+		});
+		await registered[0].body();
+		const [only, ...rest] = records();
+		expect(rest).toEqual([]);
+		expect(only.f).toBe('packages_vitest_src_scenario_test_ts--SHOP-001.jsonl');
+		expect(only.lines).toHaveLength(1);
+		const r = only.lines[0];
+		expect({ ...r, at: 0 }).toEqual({
+			version: 1,
+			run: 'run-7',
+			sdk: '@exemplar/vitest 0.1.0',
+			case: 'SHOP-001',
+			example: 'SHOP-001',
+			row: null,
+			pin: '85fe',
+			title: 'Buying one thing',
+			file: 'packages/vitest/src/scenario.test.ts',
+			outcome: 'passed',
+			message: '',
+			at: 0,
+			steps: [
+				{ index: 0, keyword: 'When', outcome: 'passed', outcome_step: false, assertions: 0, values: 1, values_read: [0] },
+				{ index: 1, keyword: 'Then', outcome: 'passed', outcome_step: true, assertions: 1, values: 0, values_read: [] }
+			]
+		});
+		expect(r.at).toBeGreaterThan(0);
+	});
+
+	it('records a failing case, and every row as its own case', async () => {
+		scenario.rows(EX, '0000', (s) => {
+			s.then(() => expect(1).toBe(1));
+		});
+		for (const r of registered) await r.body().catch(() => {});
+		const got = records().map(({ f, lines: [r] }) => [f, r.case, r.row, r.outcome, r.steps.length]);
+		expect(got).toEqual([
+			['packages_vitest_src_scenario_test_ts--SHOP-001a.jsonl', 'SHOP-001a', 'a', 'failed', 0],
+			['packages_vitest_src_scenario_test_ts--SHOP-001b.jsonl', 'SHOP-001b', 'b', 'failed', 0]
+		]);
+		expect(records()[0].lines[0].message).toMatch(/pinned 0000, current 85fe/);
+	});
+
+	it('writes nothing without EXEMPLAR_RESULTS_DIR', async () => {
+		vi.stubEnv('EXEMPLAR_RESULTS_DIR', '');
+		scenario(SINGLE, '85fe', (s) => {
+			s.when(() => {});
+			s.then(() => expect(1).toBe(1));
+		});
+		await registered[0].body();
+		expect(readdirSync(dir)).toEqual([]);
 	});
 });

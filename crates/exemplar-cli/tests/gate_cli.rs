@@ -44,3 +44,44 @@ fn bad_config_is_an_error() {
     assert_eq!(out.status.code(), Some(2));
     assert!(String::from_utf8_lossy(&out.stderr).contains("require_seals"));
 }
+
+#[test]
+fn run_gives_each_run_a_fresh_directory_and_records_the_latest() {
+    let root = std::env::temp_dir().join(format!("exemplar-cli-run-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&root);
+    fs::create_dir_all(&root).unwrap();
+    fs::write(root.join("exemplar.toml"), "").unwrap();
+    let run = |script: &str| {
+        let out = Command::new(env!("CARGO_BIN_EXE_exemplar"))
+            .arg("--root")
+            .arg(&root)
+            .args(["run", "--", "sh", "-c", script])
+            .env_remove("EXEMPLAR_RESULTS_DIR")
+            .env_remove("EXEMPLAR_RUN_ID")
+            .output()
+            .unwrap();
+        let latest: serde_json::Value =
+            serde_json::from_str(&fs::read_to_string(root.join(".exemplar/results/latest.json")).unwrap()).unwrap();
+        (out.status.code().unwrap(), latest, String::from_utf8_lossy(&out.stdout).into_owned())
+    };
+    // The child sees the run's directory and ID; a failing command still records the run (seal needs red runs).
+    let (code, latest, stdout) = run("echo \"$EXEMPLAR_RESULTS_DIR|$EXEMPLAR_RUN_ID\"; echo '{}' > \"$EXEMPLAR_RESULTS_DIR/x.jsonl\"; exit 3");
+    assert_eq!(code, 3);
+    let id = latest["run"].as_str().unwrap().to_string();
+    assert_eq!(latest["dir"], format!("runs/{id}"));
+    assert_eq!(latest["exit_code"], 3);
+    assert_eq!(latest["command"][0], "sh");
+    let (dir, env_id) = stdout.trim().split_once('|').unwrap();
+    assert_eq!(env_id, id);
+    assert!(std::path::Path::new(dir).is_absolute() && dir.ends_with(&format!(".exemplar/results/runs/{id}")), "{dir}");
+    assert!(root.join(".exemplar/results/runs").join(&id).join("x.jsonl").is_file());
+
+    // The next run starts empty, and only a few old runs are kept.
+    for _ in 0..6 {
+        let (code, latest, _) = run("ls \"$EXEMPLAR_RESULTS_DIR\" | wc -l | grep -qx 0");
+        assert_eq!(code, 0);
+        assert_ne!(latest["run"].as_str().unwrap(), id);
+    }
+    assert_eq!(fs::read_dir(root.join(".exemplar/results/runs")).unwrap().count(), 5);
+    assert!(!root.join(".exemplar/results/runs").join(&id).exists());
+}
