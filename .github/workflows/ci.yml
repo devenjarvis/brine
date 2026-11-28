@@ -14,8 +14,15 @@ jobs:
         with:
           components: clippy
       - uses: Swatinem/rust-cache@v2
-      - run: cargo clippy -- -D warnings
-      - run: cargo test
+      - run: cargo clippy --workspace --all-targets -- -D warnings
+      # exemplar-test writes one JUnit file per spec case here; the gate below reads them.
+      - run: cargo test --workspace
+        env:
+          EXEMPLAR_JUNIT_DIR: reports/junit
+      # Dogfood: exemplar's own specs (specs/) must be formatted, generated, and pass its gate.
+      - run: cargo run -q -p exemplar-cli -- fmt --check
+      - run: cargo run -q -p exemplar-cli -- gen rust --check
+      - run: cargo run -q -p exemplar-cli -- gate --report reports/gate.json
 
   sdk:
     runs-on: ubuntu-latest

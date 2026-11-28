@@ -1,6 +1,6 @@
 use clap::{Parser, Subcommand};
 use exemplar_core::{
-    checklist, config::Config, fmt, gate, gen_ts, lint, load_specs, model::Spec, resolve, scaffold, seal,
+    checklist, config::Config, fmt, gate, gen_rust, gen_ts, lint, load_specs, model::Spec, resolve, scaffold, seal,
 };
 use std::path::PathBuf;
 use std::process::ExitCode;
@@ -36,16 +36,16 @@ enum Cmd {
         #[arg(long)]
         rules: bool,
     },
-    /// Generate typed modules for an SDK (`ts`). --check fails if any is out of date.
+    /// Generate typed modules for an SDK (`ts` or `rust`). --check fails if any is out of date.
     Gen {
         lang: String,
         #[arg(long)]
         check: bool,
     },
-    /// A test skeleton for one example, using the SDK.
+    /// A test skeleton for one example, using the SDK (Rust when --out ends in `.rs`, else TypeScript).
     Scaffold {
         id: String,
-        /// Where the test will live (root-relative); used for the import path.
+        /// Where the test will live (root-relative); used for the import or include path.
         #[arg(long)]
         out: String,
         /// Append to --out instead of printing (adds imports when the file is new).
@@ -160,13 +160,17 @@ fn run(cli: Cli) -> Result<ExitCode, String> {
             Ok(ExitCode::SUCCESS)
         }
         Cmd::Gen { lang, check } => {
-            if lang != "ts" {
-                return Err(format!("unknown language `{lang}` (supported: ts)"));
+            if lang != "ts" && lang != "rust" {
+                return Err(format!("unknown language `{lang}` (supported: ts, rust)"));
             }
             let mut stale = vec![];
             for s in specs(&cfg)? {
-                let out_rel = gen_ts::module_path(&s.path);
-                let code = gen_ts::generate(&s.path, &resolve::resolve(&s));
+                let resolved = resolve::resolve(&s);
+                let (out_rel, code) = if lang == "rust" {
+                    (gen_rust::module_path(&s.path), gen_rust::generate(&s.path, &s.feature.prefix, &resolved))
+                } else {
+                    (gen_ts::module_path(&s.path), gen_ts::generate(&s.path, &resolved))
+                };
                 let out = cfg.root.join(&out_rel);
                 let current = std::fs::read_to_string(&out).unwrap_or_default();
                 if current != code {
@@ -178,7 +182,7 @@ fn run(cli: Cli) -> Result<ExitCode, String> {
                 }
             }
             if check && !stale.is_empty() {
-                println!("out of date (run `exemplar gen ts`): {}", stale.join(", "));
+                println!("out of date (run `exemplar gen {lang}`): {}", stale.join(", "));
                 return Ok(ExitCode::FAILURE);
             }
             Ok(ExitCode::SUCCESS)

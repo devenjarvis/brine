@@ -1,0 +1,16 @@
+# Exemplar's own specs: exemplar, dogfooded on itself with the Rust SDK (crates/exemplar-test).
+specs = ["specs/**/*.feature"]
+require_seal = true
+require_red = true
+
+[[layer]]
+name = "core"
+tests = ["crates/exemplar-core/tests/spec_*.rs"]
+
+[[layer]]
+name = "cli"
+tests = ["crates/exemplar-cli/tests/spec_*.rs"]
+
+[results]
+# Written by exemplar-test when EXEMPLAR_JUNIT_DIR=reports/junit.
+junit = ["reports/junit/*.xml"]

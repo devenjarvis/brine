@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "files": {
+    "crates/exemplar-core/tests/spec_values.rs": {
+      "sha256": "28a4db48474610f0ecb48e2580a288a9f982ff2a1756905019a00d6371f8a0bb",
+      "red": [
+        "VAL-COMMA-001a@427e",
+        "VAL-COMMA-001b@427e",
+        "VAL-COMMA-001c@427e",
+        "VAL-COMMA-001d@427e",
+        "VAL-HYPHEN-001a@5d0a",
+        "VAL-HYPHEN-001b@5d0a",
+        "VAL-HYPHEN-001c@5d0a",
+        "VAL-HYPHEN-001d@5d0a",
+        "VAL-MONEY-001a@61f2",
+        "VAL-MONEY-001b@61f2",
+        "VAL-MONEY-001c@61f2",
+        "VAL-MONEY-001d@61f2",
+        "VAL-ORDER-001a@63d6",
+        "VAL-ORDER-001b@63d6",
+        "VAL-ORDER-001c@63d6",
+        "VAL-ORDER-001d@63d6",
+        "VAL-ORDER-001e@63d6",
+        "VAL-QUOTE-001@3501"
+      ]
+    }
+  }
+}

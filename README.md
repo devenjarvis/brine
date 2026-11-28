@@ -30,9 +30,11 @@ scenario(PICK_INV_002, '85fe', (s) => {
 
 | Path | What |
 | --- | --- |
-| `crates/exemplar-core` | Parser, linter, formatter, resolver, TS generator, scaffold, seal, gate. A library, so every front end reads specs the same way. |
+| `crates/exemplar-core` | Parser, linter, formatter, resolver, TS and Rust generators, scaffold, seal, gate. A library, so every front end reads specs the same way. |
 | `crates/exemplar-cli` | The `exemplar` binary. |
+| `crates/exemplar-test` | The Rust SDK: `scenario()` / `scenario_rows()` for `cargo test`, writing JUnit for the gate. See [Rust SDK](#rust-sdk). |
 | `packages/vitest` | `@exemplar/vitest`: `scenario()` / `scenario.rows()` for Vitest. Outcome steps (`Then`, and `And`/`But` after it) must assert: one that calls no `expect` fails the test. |
+| `specs/` | Exemplar's own specs, tested with the Rust SDK and gated in CI. See [Dogfooding](#dogfooding). |
 | `conformance/cases` | Golden inputs and outputs every implementation must match. |
 | `conformance/gherkin` | Checks every conformance file with Cucumber's own Gherkin parser. |
 
@@ -72,10 +74,10 @@ Regenerating the module never changes a pin.
 | --- | --- |
 | `exemplar lint` | Checks every spec (`--json` for tools). |
 | `exemplar fmt [--check]` | Assigns IDs, aligns tables. Nothing else changes. |
-| `exemplar gen ts [--check]` | Writes `<spec>.gen.ts` next to each spec. |
+| `exemplar gen ts\|rust [--check]` | Writes `<spec>.gen.ts` (or `<spec>.gen.rs`) next to each spec. |
 | `exemplar checklist [ID-prefix]` | The tester's grounding: rules first, then examples. |
 | `exemplar show [ID-prefix] [--rules]` | Examples with hashes, or just the rules. |
-| `exemplar scaffold <ID> --out <file> [--write]` | A test skeleton using the SDK. |
+| `exemplar scaffold <ID> --out <file> [--write]` | A test skeleton using the SDK: Rust when `<file>` ends in `.rs`, else TypeScript. |
 | `exemplar seal <files> [--allow-green]` | Records finished test files in `exemplar.seals.json`, with proof each case failed first. Later edits show as `modified`. |
 | `exemplar gate [--report out.json] [--seals path]` | Every example passes at every layer it names. |
 
@@ -90,6 +92,70 @@ case as:
 - `modified`: a test file's digest differs from the seal manifest.
 - `unsealed`: a test file is not in the manifest (when `require_seal`).
 - `unproven`: no failing run was recorded when the test was sealed (when `require_red`).
+
+## Rust SDK
+
+`exemplar gen rust` writes `<spec>.gen.rs` beside each spec: one `pub mod`
+named after the feature's `Prefix:` in lowercase (`PICK` -> `pick`), with an
+`ExampleSpec` const per example. A test file `include!`s it and uses the
+`exemplar-test` crate (a dev-dependency):
+
+```rust
+use exemplar_test::{scenario, Steps};
+
+include!("../../../specs/booking.gen.rs");
+
+#[test]
+fn pick_inv_002() {
+    scenario(
+        &pick::PICK_INV_002,
+        "85fe",
+        Steps::new(Troop::default())
+            .given(|t, s| t.set_on_hand("Samoas", s.int(0)))
+            .when(|t, s| t.book(s.int(0)))
+            .then(|t, s| s.assert_eq(t.status(), "pending"))
+            .and(|t, s| s.assert_eq(t.on_hand("Samoas"), s.int(0))),
+    );
+}
+```
+
+- Each step function gets the shared world (`&mut W`) and its `Step`: typed
+  values (`s.str(i)`, `s.int(i)`, `s.num(i)`, `s.money(i)` in cents,
+  `s.date(i)`, `s.time(i)`, `s.values()`) and the assertions that count
+  (`s.assert_eq`, `s.assert_ne`, `s.assert`, `s.assert_contains`).
+- Steps bind to the spec's steps in order, the pin is checked, and each failure
+  leads with the step's own words and shows how far the scenario got, as in
+  the Vitest SDK.
+- An outcome step (`Then`, and `And`/`But` after it) must assert through its
+  `Step`. A plain `assert!` still works, but it does not count.
+- An outcome step that never reads one of its own values is noted in the JUnit
+  output (`exemplar: unread value: ...`). With `EXEMPLAR_STRICT_VALUES=1` it
+  fails. This catches a `Then` that hardcodes `0` instead of checking the
+  spec's `0`. Values that are bare words (`hidden`, `pending`) are not typed
+  values, so this check cannot see them.
+- `scenario_rows(&EX, "hash", |row| Steps::new(...)...)` runs every row of an
+  outline as its own case (`PICK-LEAD-001a`, ...). `row.str("column")` and the
+  other row accessors read the row's cells.
+
+libtest has no JUnit output on stable, so the SDK writes its own. With
+`EXEMPLAR_JUNIT_DIR` set, each case writes one JUnit file there, named
+`<ID>[row]@<pin>: <title>`, with the test's source file (from
+`#[track_caller]`). A relative directory is resolved from the nearest
+`exemplar.toml`. Point `[results] junit` at it, and clear it before each run,
+because a deleted test leaves its last file behind.
+
+## Dogfooding
+
+Exemplar specs its own behaviour in `specs/`. The root `exemplar.toml` maps
+`crates/exemplar-core/tests/spec_*.rs` to layer `core` and
+`crates/exemplar-cli/tests/spec_*.rs` to `cli`. CI runs `cargo test` with
+`EXEMPLAR_JUNIT_DIR=reports/junit`, then `exemplar fmt --check`,
+`exemplar gen rust --check` and `exemplar gate`.
+
+```bash
+rm -rf reports && EXEMPLAR_JUNIT_DIR=reports/junit cargo test --workspace
+cargo run -q -p exemplar-cli -- gate
+```
 
 ## Seals and the red run
 
@@ -164,7 +230,7 @@ silently turn a check off.
 ## Development
 
 ```bash
-cargo test                       # unit, gate and conformance tests
+cargo test                       # unit, gate, conformance, SDK and dogfood tests
 EXEMPLAR_BLESS=1 cargo test      # rewrite conformance goldens (review the diff)
 cargo install --path crates/exemplar-cli
 cd packages/vitest && npm install --legacy-peer-deps && npx vitest run && npx tsc --noEmit
@@ -173,6 +239,7 @@ cd conformance/gherkin && npm install && npm run check   # valid Gherkin, by Cuc
 
 ## Not built yet
 
+- Async steps in the Rust SDK.
 - Go SDK (`exemplar gen go` and a `spec.Scenario` package for `go test -json`).
 - Property tests from `Always:` lines.
 - Editor support beyond Gherkin's own (diagnostics from `exemplar lint`).
