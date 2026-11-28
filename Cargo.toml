@@ -3,7 +3,7 @@ resolver = "2"
 members = ["crates/brine-core", "crates/brine-cli", "crates/brine-test"]
 
 [workspace.package]
-version = "0.1.0"
+version = "0.1.1"
 edition = "2021"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/devenjarvis/brine"
@@ -12,8 +12,8 @@ homepage = "https://github.com/devenjarvis/brine"
 [workspace.dependencies]
 # The workspace's own crates. The version is what a published crate depends on; bump it with
 # [workspace.package].version (scripts/set-version.sh does both).
-brine-core = { path = "crates/brine-core", version = "=0.1.0" }
-brine-test = { path = "crates/brine-test", version = "=0.1.0" }
+brine-core = { path = "crates/brine-core", version = "=0.1.1" }
+brine-test = { path = "crates/brine-test", version = "=0.1.1" }
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["preserve_order"] }
 sha2 = "0.10"

@@ -378,7 +378,7 @@ export function caseRecord(
 	return {
 		version: 1,
 		run,
-		sdk: 'brine-test/vitest 0.1.0',
+		sdk: 'brine-test/vitest 0.1.1',
 		case: `${example.id}${row?.id ?? ''}`,
 		example: example.id,
 		row: row?.id ?? null,

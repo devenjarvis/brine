@@ -1,6 +1,6 @@
 {
 	"name": "brine-test",
-	"version": "0.1.0",
+	"version": "0.1.1",
 	"description": "Given/When/Then for Vitest, driven by modules that `brine gen ts` generates from a spec",
 	"license": "MIT OR Apache-2.0",
 	"type": "module",

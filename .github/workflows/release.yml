@@ -247,4 +247,11 @@ jobs:
             git push origin "refs/tags/$gotag"
           fi
           # Ask the Go module proxy for it now, so `go get` and pkg.go.dev see it right away.
-          curl -sSf "https://proxy.golang.org/github.com/${GITHUB_REPOSITORY,,}/packages/brine/@v/$TAG.info" || true
+          # Right after the push the proxy may not see the tag yet, so retry for about a
+          # minute; it fetches on demand anyway, so a miss here only delays it.
+          url="https://proxy.golang.org/github.com/${GITHUB_REPOSITORY,,}/packages/brine/@v/$TAG.info"
+          for wait in 5 10 15 30; do
+            sleep "$wait"
+            if curl -sSf "$url"; then echo; echo "The Go proxy serves $TAG"; exit 0; fi
+          done
+          echo "::warning title=Go proxy::proxy.golang.org does not serve $TAG yet; it should within about 30 minutes (GOPROXY=direct works now)."
