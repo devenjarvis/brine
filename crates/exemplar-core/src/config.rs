@@ -6,6 +6,7 @@
 //! require_red = false   # true: a case with no failing run recorded at seal time is `unproven`
 //! require_assertions = false   # true: every outcome step must have asserted (SDK step facts)
 //! require_values_read = false  # true: every outcome step must have read all its typed values
+//! require_typed_outcomes = false  # true: an outcome step with no typed value is a lint error
 //!
 //! # First match wins, so list narrower globs first.
 //! [[layer]]
@@ -43,6 +44,9 @@ pub struct Config {
     /// Every outcome step of a passing case must have read all its typed values (`unread` otherwise).
     #[serde(default)]
     pub require_values_read: bool,
+    /// An outcome step with no typed value is a lint error (E014), not a warning (W002).
+    #[serde(default)]
+    pub require_typed_outcomes: bool,
     #[serde(default, rename = "layer")]
     pub layers: Vec<LayerConfig>,
     #[serde(default)]
@@ -102,6 +106,7 @@ impl Default for Config {
             require_red: false,
             require_assertions: false,
             require_values_read: false,
+            require_typed_outcomes: false,
             layers: vec![],
             results: Results::default(),
             root: PathBuf::from("."),
@@ -136,6 +141,10 @@ impl Config {
             check(&format!("[[layer]] `{}` tests", l.name), &l.tests)?;
         }
         check("results.junit", &self.results.junit)
+    }
+
+    pub fn lint_options(&self) -> crate::lint::Options {
+        crate::lint::Options { require_typed_outcomes: self.require_typed_outcomes }
     }
 
     pub fn layer_names(&self) -> Vec<String> {

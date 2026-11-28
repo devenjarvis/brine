@@ -4,6 +4,7 @@ require_seal = true
 require_red = true
 require_assertions = true
 require_values_read = true
+require_typed_outcomes = true
 
 [[layer]]
 name = "core"
