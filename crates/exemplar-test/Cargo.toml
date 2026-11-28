@@ -1,8 +1,0 @@
-[package]
-name = "exemplar-test"
-description = "Given/When/Then for cargo test, driven by modules that `exemplar gen rust` generates from a spec"
-version.workspace = true
-edition.workspace = true
-license.workspace = true
-
-[dependencies]

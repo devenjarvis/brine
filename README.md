@@ -1,4 +1,4 @@
-# Exemplar
+# Brine
 
 Strict behavior specs (rules plus concrete examples) in valid Gherkin, compiled to tests,
 and a gate that checks every example is covered by a passing, current test.
@@ -30,18 +30,18 @@ scenario(PICK_INV_002, '85fe', (s) => {
 
 | Path | What |
 | --- | --- |
-| `crates/exemplar-core` | Parser, linter, formatter, resolver, TS and Rust generators, scaffold, seal, gate. A library, so every front end reads specs the same way. |
-| `crates/exemplar-cli` | The `exemplar` binary. |
-| `crates/exemplar-test` | The Rust SDK: `scenario()` / `scenario_rows()` for `cargo test`, reporting each case to the gate. See [Rust SDK](#rust-sdk). |
-| `packages/vitest` | `@exemplar/vitest`: `scenario()` / `scenario.rows()` for Vitest, reporting each case to the gate. Outcome steps (`Then`, and `And`/`But` after it) must assert: one that calls no `expect` fails the test. |
-| `specs/` | Exemplar's own specs, tested with the Rust SDK and gated in CI. See [Dogfooding](#dogfooding). |
+| `crates/brine-core` | Parser, linter, formatter, resolver, TS and Rust generators, scaffold, seal, gate. A library, so every front end reads specs the same way. |
+| `crates/brine-cli` | The `brine` binary. |
+| `crates/brine-test` | The Rust SDK: `scenario()` / `scenario_rows()` for `cargo test`, reporting each case to the gate. See [Rust SDK](#rust-sdk). |
+| `packages/vitest` | `@brine/vitest`: `scenario()` / `scenario.rows()` for Vitest, reporting each case to the gate. Outcome steps (`Then`, and `And`/`But` after it) must assert: one that calls no `expect` fails the test. |
+| `specs/` | Brine's own specs, tested with the Rust SDK and gated in CI. See [Dogfooding](#dogfooding). |
 | `conformance/cases` | Golden inputs and outputs every implementation must match. |
 | `conformance/gherkin` | Checks every conformance file with Cucumber's own Gherkin parser. |
 
 ## The format
 
 Specs are `.feature` files in valid Gherkin, so editors, GitHub and Cucumber
-tooling all read them. Exemplar reads the same files strictly:
+tooling all read them. Brine reads the same files strictly:
 
 - `Feature: Title`, then `Prefix: PICK` (the ID prefix), free description
   lines, and an optional `Terms:` block of `name: definition` lines.
@@ -53,7 +53,7 @@ tooling all read them. Exemplar reads the same files strictly:
   first column is `row` (lowercase IDs: `a`, `b`, ...). Each row is its own
   case (`PICK-LEAD-001a`).
 - `Background:` is refused: each example states its own Givens.
-- ID tags are written by `exemplar fmt` (`@<PREFIX>-<NNN>`) and never change.
+- ID tags are written by `brine fmt` (`@<PREFIX>-<NNN>`) and never change.
 - Typed values: `"quoted"` strings, `$22.50` money (integer cents in code),
   `2026-03-02` dates, `15:30` times, numbers.
 - Strict: lint rejects hedging words outside quotes (`should`, `may`, `TBD`,
@@ -78,18 +78,18 @@ Regenerating the module never changes a pin.
 
 | Command | Does |
 | --- | --- |
-| `exemplar lint` | Checks every spec (`--json` for tools). |
-| `exemplar fmt [--check]` | Assigns IDs, aligns tables. Nothing else changes. |
-| `exemplar gen ts\|rust [--check]` | Writes `<spec>.gen.ts` (or `<spec>.gen.rs`) next to each spec. |
-| `exemplar checklist [ID-prefix]` | The tester's grounding: rules first, then examples. |
-| `exemplar show [ID-prefix] [--rules]` | Examples with hashes, or just the rules. |
-| `exemplar scaffold <ID> --out <file> [--write]` | A test skeleton using the SDK: Rust when `<file>` ends in `.rs`, else TypeScript. |
-| `exemplar run -- <command…>` | Runs the tests as a new run: a fresh results directory and run ID for the SDKs, recorded as the latest run with its exit code and a fingerprint of the tree. Exits with the command's code. |
-| `exemplar seal <files> [--allow-green]` | Records finished test files in `exemplar.seals.json`, with proof each case failed first. Later edits show as `modified`. |
-| `exemplar seal --remove <files>` | Drops sealed files from the manifest (the tester's way to retire a test whose example left the spec). |
-| `exemplar gate [--report out.json] [--seals path]` | Every example passes at every layer it names. |
+| `brine lint` | Checks every spec (`--json` for tools). |
+| `brine fmt [--check]` | Assigns IDs, aligns tables. Nothing else changes. |
+| `brine gen ts\|rust [--check]` | Writes `<spec>.gen.ts` (or `<spec>.gen.rs`) next to each spec. |
+| `brine checklist [ID-prefix]` | The tester's grounding: rules first, then examples. |
+| `brine show [ID-prefix] [--rules]` | Examples with hashes, or just the rules. |
+| `brine scaffold <ID> --out <file> [--write]` | A test skeleton using the SDK: Rust when `<file>` ends in `.rs`, else TypeScript. |
+| `brine run -- <command…>` | Runs the tests as a new run: a fresh results directory and run ID for the SDKs, recorded as the latest run with its exit code and a fingerprint of the tree. Exits with the command's code. |
+| `brine seal <files> [--allow-green]` | Records finished test files in `brine.seals.json`, with proof each case failed first. Later edits show as `modified`. |
+| `brine seal --remove <files>` | Drops sealed files from the manifest (the tester's way to retire a test whose example left the spec). |
+| `brine gate [--report out.json] [--seals path]` | Every example passes at every layer it names. |
 
-`exemplar gate` reads the SDKs' results (see [Results](#results)), with JUnit
+`brine gate` reads the SDKs' results (see [Results](#results)), with JUnit
 XML as a fallback for tests that use no SDK, and reports each case as:
 
 - `pass`: a current, sealed test passed.
@@ -112,11 +112,11 @@ The gate also checks every manifest entry, whether or not the results mention
 it, and fails with a report-level problem (under `problems` in `--json`) when a
 sealed test file no longer exists, or a sealed `<case>@<hash>` names a case that
 is in no spec. Deleting an example together with its tests therefore needs a
-manifest change: `exemplar seal --remove <file>` for a file that is gone, or
+manifest change: `brine seal --remove <file>` for a file that is gone, or
 re-sealing a file after its test for the removed example is taken out (sealing
 records only the cases in the latest results, so it prunes the rest).
 
-The gate also fails, whatever the cases say, when the latest `exemplar run`:
+The gate also fails, whatever the cases say, when the latest `brine run`:
 
 - exited with a code other than `0`, or was ended by a signal
   (`[results] require_clean_exit`, on by default). A crashed test binary or a
@@ -126,7 +126,7 @@ The gate also fails, whatever the cases say, when the latest `exemplar run`:
   the files. Change the implementation after a green run and the gate fails
   until the tests run again.
 
-`exemplar seal` does not check either: it needs red runs, which exit non-zero.
+`brine seal` does not check either: it needs red runs, which exit non-zero.
 
 ## Results
 
@@ -134,13 +134,13 @@ Every case runs through an SDK's `scenario()`, so the SDKs report: facts, in
 one format, the same for every SDK. The gate holds the policy.
 
 ```bash
-exemplar run -- cargo test --workspace        # or: exemplar run -- npx vitest run
-exemplar gate
+brine run -- cargo test --workspace        # or: brine run -- npx vitest run
+brine gate
 ```
 
-`exemplar run` creates `<dir>/runs/<run id>/` (`dir` is `[results] dir`,
-default `.exemplar/results`), fingerprints the tree, runs the command with
-`EXEMPLAR_RESULTS_DIR` set to it (absolute) and `EXEMPLAR_RUN_ID` set to the
+`brine run` creates `<dir>/runs/<run id>/` (`dir` is `[results] dir`,
+default `.brine/results`), fingerprints the tree, runs the command with
+`BRINE_RESULTS_DIR` set to it (absolute) and `BRINE_RUN_ID` set to the
 ID, and when the command exits, failing or not (seal needs red runs), writes
 `<dir>/latest.json`:
 
@@ -171,20 +171,20 @@ command itself changed the tree. Files the tests write into the tree must be
 ignored by git (or left out of `tree`), or the gate will not accept the run.
 
 The five newest runs are kept. With several SDKs in one project, run them in
-one command (`exemplar run -- sh -c 'cargo test && npx vitest run'`): only the
+one command (`brine run -- sh -c 'cargo test && npx vitest run'`): only the
 latest run counts.
 
 ### Results format
 
 Each SDK writes one JSON object per line (JSONL), one record per case, each in
-its own `.jsonl` file in `EXEMPLAR_RESULTS_DIR`, named
+its own `.jsonl` file in `BRINE_RESULTS_DIR`, named
 `<file>--<case>--<process ID>.jsonl` (`~2` for a second test claiming the same
 case in the same file; the Vitest SDK adds its worker thread). Each is written
 to a temporary file, then linked into place, never replacing a file already
 there, so parallel workers and processes never share or overwrite a record:
 
 ```json
-{"version":1,"run":"1764324915123-4242","sdk":"exemplar-test 0.1.0","case":"PICK-SEAT-001","example":"PICK-SEAT-001","row":null,
+{"version":1,"run":"1764324915123-4242","sdk":"brine-test 0.1.0","case":"PICK-SEAT-001","example":"PICK-SEAT-001","row":null,
  "pin":"6a8a","title":"Booking the last seat","file":"src/seat.rs","outcome":"passed","message":"","at":1764324916001,
  "steps":[{"index":3,"keyword":"And","outcome":"passed","outcome_step":true,"assertions":1,"values":2,"values_read":[0,1]}]}
 ```
@@ -194,12 +194,12 @@ there, so parallel workers and processes never share or overwrite a record:
 | Field | Meaning |
 | --- | --- |
 | `version` | `1`. |
-| `run` | `EXEMPLAR_RUN_ID`, or `null` outside `exemplar run`. |
+| `run` | `BRINE_RUN_ID`, or `null` outside `brine run`. |
 | `sdk` | Which SDK wrote it. |
 | `case`, `example`, `row` | `case` is `example` plus `row` (`PICK-LEAD-001a`); `row` is `null` for a single `Example`. |
 | `pin` | The hash the test pinned. Not the spec's: the gate compares them (`stale`). |
 | `title` | The example's title. |
-| `file` | The test file, relative to the project root (the nearest `exemplar.toml`), `/` separators. |
+| `file` | The test file, relative to the project root (the nearest `brine.toml`), `/` separators. |
 | `outcome`, `message` | `passed`, `failed` or `skipped`; the failure message. |
 | `at` | When the case finished, milliseconds since the Unix epoch. |
 | `steps` | The steps that ran, in order; empty when the case failed before any ran (stale pin, steps out of order). |
@@ -210,7 +210,7 @@ there, so parallel workers and processes never share or overwrite a record:
 Unknown fields, another `version`, and a `case` that is not `example` plus
 `row` are errors, naming the file and line. A `.jsonl` file with no records
 (empty, or cut off: a test process killed while writing) is a warning naming
-it, and fails the gate (and seal) under `require_run`. Parsing lives in `exemplar-core`
+it, and fails the gate (and seal) under `require_run`. Parsing lives in `brine-core`
 (`results`), shared by the gate and seal.
 
 ### Where results come from
@@ -218,7 +218,7 @@ it, and fails the gate (and seal) under `require_run`. Parsing lives in `exempla
 - **The latest run**: the records in `latest.json`'s directory whose `run` is
   its ID. A record there with another `run` is ignored, with a warning.
 - **Loose records**: `.jsonl` files directly in `[results] dir`, written when
-  you set `EXEMPLAR_RESULTS_DIR` yourself (a relative path is taken from the
+  you set `BRINE_RESULTS_DIR` yourself (a relative path is taken from the
   project root). For each case and test file reported by both, the group (run
   or loose) that finished last wins; within a group every record counts: if
   any failed, the case is `failing`, and the detail says how many other
@@ -235,7 +235,7 @@ do not count.
 
 ### Step policy
 
-`require_assertions` and `require_values_read` (top level of `exemplar.toml`)
+`require_assertions` and `require_values_read` (top level of `brine.toml`)
 are checked by the gate on a passing case's step facts, the same way whatever
 SDK wrote them. Outcome steps are a `Then` and every `And`/`But` after the
 first `Then`, taken from the spec.
@@ -255,13 +255,13 @@ JUnit is `unasserted` (or `unread`), with a detail saying so.
 
 ## Vitest SDK
 
-`@exemplar/vitest` reports the same facts. Each step's `values` is a Proxy that
+`@brine/vitest` reports the same facts. Each step's `values` is a Proxy that
 notes the indexes read, so destructuring (`({ values: [boxes] })`), indexing
 and spreading all count; `values.length` does not. Assertions per step are
 Vitest's `expect.getState().assertionCalls` before and after the step. With
-`EXEMPLAR_RESULTS_DIR` set (`exemplar run -- npx vitest run`), each case
+`BRINE_RESULTS_DIR` set (`brine run -- npx vitest run`), each case
 writes its record with the test file (`expect.getState().testPath`) relative
-to the nearest `exemplar.toml`. A test skipped with `{ skip: true }` never runs
+to the nearest `brine.toml`. A test skipped with `{ skip: true }` never runs
 its body, so it reports nothing and the gate shows it `missing`.
 The SDK needs no `@types/node`: it types the few Node APIs it uses itself
 and loads them only when writing results, so it type-checks in a project
@@ -269,13 +269,13 @@ whose tests compile with other types (a Cloudflare Worker's `tsconfig`).
 
 ## Rust SDK
 
-`exemplar gen rust` writes `<spec>.gen.rs` beside each spec: one `pub mod`
+`brine gen rust` writes `<spec>.gen.rs` beside each spec: one `pub mod`
 named after the feature's `Prefix:` in lowercase (`PICK` -> `pick`), with an
 `ExampleSpec` const per example. A test file `include!`s it and uses the
-`exemplar-test` crate (a dev-dependency):
+`brine-test` crate (a dev-dependency):
 
 ```rust
-use exemplar_test::{scenario, Steps};
+use brine_test::{scenario, Steps};
 
 include!("../../../specs/booking.gen.rs");
 
@@ -311,36 +311,36 @@ fn pick_inv_002() {
   outline as its own case (`PICK-LEAD-001a`, ...). `row.str("column")` and the
   other row accessors read the row's cells.
 
-With `EXEMPLAR_RESULTS_DIR` set (`exemplar run -- cargo test` sets it), each
+With `BRINE_RESULTS_DIR` set (`brine run -- cargo test` sets it), each
 case writes its record (see [Results format](#results-format)) with the
 test's source file from `#[track_caller]`, made relative to the project root.
 A caller cannot choose it: `Runner::run` and `Runner::run_rows` (which return
 results instead of panicking) take no file either, so a test can only report
 for the file it is in, and that file must be sealed like any other.
-A relative directory is resolved from the nearest `exemplar.toml`. The SDK
+A relative directory is resolved from the nearest `brine.toml`. The SDK
 writes no JUnit: libtest has none on stable, and one format keeps one source
 per case.
 
 ## Dogfooding
 
-Exemplar specs its own behaviour in `specs/`. The root `exemplar.toml` maps
-`crates/exemplar-core/tests/spec_*.rs` to layer `core` and
-`crates/exemplar-cli/tests/spec_*.rs` to `cli`, and turns on `require_run`,
+Brine specs its own behaviour in `specs/`. The root `brine.toml` maps
+`crates/brine-core/tests/spec_*.rs` to layer `core` and
+`crates/brine-cli/tests/spec_*.rs` to `cli`, and turns on `require_run`,
 `require_assertions` and `require_values_read`. CI runs
-`exemplar fmt --check` and `exemplar gen rust --check` with the PR's build, and
-`exemplar run -- cargo test --workspace` and `exemplar gate` with an `exemplar`
+`brine fmt --check` and `brine gen rust --check` with the PR's build, and
+`brine run -- cargo test --workspace` and `brine gate` with an `brine`
 built from the base branch (see [Trusting the gate in
 CI](#trusting-the-gate-in-ci)).
 
 ```bash
-cargo run -q -p exemplar-cli -- run -- cargo test --workspace
-cargo run -q -p exemplar-cli -- gate
+cargo run -q -p brine-cli -- run -- cargo test --workspace
+cargo run -q -p brine-cli -- gate
 ```
 
 ## Seals and the red run
 
-`exemplar seal <files>` does not touch the test files. It writes one manifest,
-`exemplar.seals.json` at the project root:
+`brine seal <files>` does not touch the test files. It writes one manifest,
+`brine.seals.json` at the project root:
 
 ```json
 {
@@ -372,11 +372,11 @@ case pinned to an old hash, or one in no spec. With no results at all,
 as `stale` until it is sealed after a run.
 
 Version 1 manifests (whitespace-blind digest, no `examples`) are refused by the
-gate with a message to re-seal. `exemplar seal` reads one and writes version 2;
+gate with a message to re-seal. `brine seal` reads one and writes version 2;
 files it did not re-seal then show as `modified` until they are.
 
 The tester seals after a red run: write the tests, run them with no
-implementation (they must fail) through `exemplar run`, then `exemplar seal`.
+implementation (they must fail) through `brine run`, then `brine seal`.
 Seal reads the same results as the gate (see [Where results come
 from](#where-results-come-from); with `require_run`, only the latest run's);
 every case in a sealed file that failed is recorded in
@@ -387,10 +387,10 @@ the manifest diff (use it for an example that describes behaviour that already
 exists). With no results at all, seal errors; `--allow-green` then records
 nothing as red.
 
-Protect the manifest separately from the test files: put `exemplar.seals.json`
+Protect the manifest separately from the test files: put `brine.seals.json`
 under CODEOWNERS or branch protection owned by whoever plays the tester, so the
 coder cannot change tests and re-seal them. In CI, check out the manifest from a
-trusted ref (the base branch) and run `exemplar gate --seals path/to/that/copy`.
+trusted ref (the base branch) and run `brine gate --seals path/to/that/copy`.
 [Trusting the gate in CI](#trusting-the-gate-in-ci) is the full setup, as this
 repo runs it.
 
@@ -406,29 +406,29 @@ hold no examples, so it cannot pass on nothing.
 ## Trusting the gate in CI
 
 The gate is only as good as what it is given. If CI reads the seal manifest,
-the config and the `exemplar` binary from the PR's own checkout, the PR can
+the config and the `brine` binary from the PR's own checkout, the PR can
 change the judge with the code it judges:
 
-- **The manifest.** A coder weakens a sealed test, runs `exemplar seal
+- **The manifest.** A coder weakens a sealed test, runs `brine seal
   --allow-green` on it and commits both. The gate reads the new manifest, finds
   the new digest and passes. Against the base branch's manifest the same tree
   fails: the file is `modified`.
-- **The config.** `require_seal = false` in the PR's `exemplar.toml` switches
+- **The config.** `require_seal = false` in the PR's `brine.toml` switches
   seals off.
-- **The binary.** A PR that edits the gate (here, `crates/exemplar-core`) is
-  judged by the edited gate if CI builds `exemplar` from the PR.
+- **The binary.** A PR that edits the gate (here, `crates/brine-core`) is
+  judged by the edited gate if CI builds `brine` from the PR.
 
 [`.github/workflows/ci.yml`](.github/workflows/ci.yml) closes these. Copy its
 shape:
 
-1. **`trusted-exemplar`** checks out the base branch (on a push to `main`, the
-   pushed commit) and builds `exemplar` there, cached by commit. It uploads the
-   binary with that ref's `exemplar.seals.json`, `exemplar.toml` and
+1. **`trusted-brine`** checks out the base branch (on a push to `main`, the
+   pushed commit) and builds `brine` there, cached by commit. It uploads the
+   binary with that ref's `brine.seals.json`, `brine.toml` and
    `.github/CODEOWNERS`. No PR code runs in this job.
 2. **`test`** runs the PR's tests through the trusted binary:
-   `exemplar run -- cargo test --workspace`, and uploads `.exemplar/results`.
+   `brine run -- cargo test --workspace`, and uploads `.brine/results`.
 3. **`gate`** checks out the PR's tree on a fresh runner, which runs no PR
-   code, and runs the trusted `exemplar gate --seals <base manifest>`. If the
+   code, and runs the trusted `brine gate --seals <base manifest>`. If the
    PR leaves the manifest and the config unchanged, the base copies are the
    PR's copies and that is all. If it changes either, it is a **re-seal**,
    below.
@@ -442,9 +442,9 @@ A PR that re-seals (new tests sealed after their red run, a spec edit that
 changed a pin, a config change) cannot pass against the base manifest. Such a
 PR needs the tester's say-so, in a form the coder cannot produce:
 
-- `exemplar.seals.json` and `exemplar.toml` are in
+- `brine.seals.json` and `brine.toml` are in
   [`.github/CODEOWNERS`](.github/CODEOWNERS), owned by whoever plays the tester.
-- The `gate` job reads the owners of `/exemplar.seals.json` from the **base
+- The `gate` job reads the owners of `/brine.seals.json` from the **base
   branch's** CODEOWNERS (user handles only, not teams). Until one of them
   submits an approving review of the PR's **head commit**, the job gates with
   the base copies (so the report shows what changed) and then fails, even if
@@ -454,7 +454,7 @@ PR needs the tester's say-so, in a form the coder cannot produce:
   uses the PR's manifest and config, still with the trusted binary. A new push
   or a dismissed review undoes the approval.
 
-So the tester's loop is: write the tests, run them red, `exemplar seal`,
+So the tester's loop is: write the tests, run them red, `brine seal`,
 commit the tests and the manifest, review the PR's manifest diff, approve. GitHub does
 not let you approve your own PR, so with a single code owner a re-seal PR the
 owner wrote needs another code owner or an admin merge (bypassing the required
@@ -467,8 +467,8 @@ Everything that decides what the gate checks or how:
 | Path | Why |
 |------|-----|
 | `specs/` | The behaviour itself. |
-| `exemplar.seals.json`, `exemplar.toml` | What is sealed and which policies hold. |
-| `crates/exemplar-test/` (your SDK, if you vendor it) | It writes the results the gate reads. |
+| `brine.seals.json`, `brine.toml` | What is sealed and which policies hold. |
+| `crates/brine-test/` (your SDK, if you vendor it) | It writes the results the gate reads. |
 | `Cargo.toml`, `Cargo.lock`, `crates/*/Cargo.toml` (your manifests and lockfiles) | They choose which SDK and gate are built. |
 | `.github/` | The workflow is the trust setup; a PR runs its own copy of it. |
 
@@ -478,10 +478,10 @@ makes `gate` a required status check. Without those it is a list of names.
 
 ### What stays trusted to review
 
-- **The SDK under test.** Exemplar dogfoods itself, so its tests use the PR's
-  `crates/exemplar-test`: a PR that makes `Step::assert_eq` never fail would
+- **The SDK under test.** Brine dogfoods itself, so its tests use the PR's
+  `crates/brine-test`: a PR that makes `Step::assert_eq` never fail would
   have its own tests judged by that SDK. The trusted gate does not see this;
-  code review of `crates/exemplar-test` does (it is under CODEOWNERS). A project
+  code review of `crates/brine-test` does (it is under CODEOWNERS). A project
   that uses a published SDK pins it in its lockfile, which is under CODEOWNERS
   too.
 - **The test job.** The PR's tests run arbitrary code and write the results;
@@ -494,7 +494,7 @@ makes `gate` a required status check. Without those it is a list of names.
   results format, or a gate feature its own tests need, fails until the gate
   side lands first. Land it in two PRs.
 
-## Configuration (`exemplar.toml`)
+## Configuration (`brine.toml`)
 
 ```toml
 specs = ["specs/**/*.feature"]
@@ -513,8 +513,8 @@ name = "api"
 tests = ["workers/api/src/**/*.test.ts"]
 
 [results]
-dir = ".exemplar/results"   # SDK results; `exemplar run` puts runs/<id> here (the default)
-require_run = true          # only the latest `exemplar run` counts
+dir = ".brine/results"   # SDK results; `brine run` puts runs/<id> here (the default)
+require_run = true          # only the latest `brine run` counts
 require_clean_exit = true   # the latest run's command exited 0 (the default)
 require_current_tree = true # the tree is as it was when the latest run started (the default)
 tree = ["src/**", "tests/**"]  # the files the fingerprint covers (default: git's files)
@@ -532,8 +532,8 @@ silently turn a check off.
 
 ```bash
 cargo test                       # unit, gate, conformance, SDK and dogfood tests
-EXEMPLAR_BLESS=1 cargo test      # rewrite conformance goldens (review the diff)
-cargo install --path crates/exemplar-cli
+BRINE_BLESS=1 cargo test      # rewrite conformance goldens (review the diff)
+cargo install --path crates/brine-cli
 cd packages/vitest && npm install --legacy-peer-deps && npx vitest run && npm run check
 cd conformance/gherkin && npm install && npm run check   # valid Gherkin, by Cucumber's parser
 ```
@@ -541,7 +541,7 @@ cd conformance/gherkin && npm install && npm run check   # valid Gherkin, by Cuc
 ## Not built yet
 
 - Async steps in the Rust SDK.
-- Go SDK (`exemplar gen go` and a `spec.Scenario` package for `go test -json`).
+- Go SDK (`brine gen go` and a `spec.Scenario` package for `go test -json`).
 - Property tests from `Always:` lines.
-- Editor support beyond Gherkin's own (diagnostics from `exemplar lint`).
+- Editor support beyond Gherkin's own (diagnostics from `brine lint`).
 - Publishing: crates.io, npm, and prebuilt binaries for CI.

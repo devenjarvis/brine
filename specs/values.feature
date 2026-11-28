@@ -1,6 +1,6 @@
 Feature: Typed values in step text
   Prefix: VAL
-  Exemplar reads typed values out of each step's text, so a test gets them typed instead of parsing prose.
+  Brine reads typed values out of each step's text, so a test gets them typed instead of parsing prose.
   Each example's expected values are written as a quoted value list, so the reader under test does not also produce the expectation.
 
   Terms:

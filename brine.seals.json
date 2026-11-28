@@ -1,0 +1,35 @@
+{
+  "version": 2,
+  "files": {
+    "crates/brine-core/tests/spec_values.rs": {
+      "sha256": "52e8ac92f8738a2b7656f1a34dfb45fccb550021374e5c0157bc6ae12d8fae6f",
+      "examples": {
+        "VAL-COMMA-001": "427e9889378c1178a018650483dc16016f7129fadf179f2ad9385584f6f9df23",
+        "VAL-HYPHEN-001": "5d0ae490c9e41250e7173d5b3270c724a541b2c28a6087e7482a73b4dd48ebf8",
+        "VAL-MONEY-001": "61f2677ebb2ee8c69e4aea5a1d16f1980f48dc7471101f7c310805bac6033894",
+        "VAL-ORDER-001": "63d66e60d7b9545d2518a8117f5f96c7335e9bfc910699137d1bc6429b9abe45",
+        "VAL-QUOTE-001": "3501408768584a7660ae225ff7976eb7356e2ee89689d407c5b5e434bb115612"
+      },
+      "red": [
+        "VAL-COMMA-001a@427e",
+        "VAL-COMMA-001b@427e",
+        "VAL-COMMA-001c@427e",
+        "VAL-COMMA-001d@427e",
+        "VAL-HYPHEN-001a@5d0a",
+        "VAL-HYPHEN-001b@5d0a",
+        "VAL-HYPHEN-001c@5d0a",
+        "VAL-HYPHEN-001d@5d0a",
+        "VAL-MONEY-001a@61f2",
+        "VAL-MONEY-001b@61f2",
+        "VAL-MONEY-001c@61f2",
+        "VAL-MONEY-001d@61f2",
+        "VAL-ORDER-001a@63d6",
+        "VAL-ORDER-001b@63d6",
+        "VAL-ORDER-001c@63d6",
+        "VAL-ORDER-001d@63d6",
+        "VAL-ORDER-001e@63d6",
+        "VAL-QUOTE-001@3501"
+      ]
+    }
+  }
+}

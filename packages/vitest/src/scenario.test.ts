@@ -78,9 +78,9 @@ describe('scenario with a pinned hash', () => {
 describe('results records', () => {
 	let dir = '';
 	beforeEach(() => {
-		dir = mkdtempSync(join(tmpdir(), 'exemplar-vitest-'));
-		vi.stubEnv('EXEMPLAR_RESULTS_DIR', dir);
-		vi.stubEnv('EXEMPLAR_RUN_ID', 'run-7');
+		dir = mkdtempSync(join(tmpdir(), 'brine-vitest-'));
+		vi.stubEnv('BRINE_RESULTS_DIR', dir);
+		vi.stubEnv('BRINE_RUN_ID', 'run-7');
 	});
 	afterEach(() => {
 		vi.unstubAllEnvs();
@@ -106,7 +106,7 @@ describe('results records', () => {
 		expect({ ...r, at: 0 }).toEqual({
 			version: 1,
 			run: 'run-7',
-			sdk: '@exemplar/vitest 0.1.0',
+			sdk: '@brine/vitest 0.1.0',
 			case: 'SHOP-001',
 			example: 'SHOP-001',
 			row: null,
@@ -149,8 +149,8 @@ describe('results records', () => {
 		expect(readFileSync(join(dir, `${taken}.jsonl`), 'utf8')).toBe('earlier\n');
 	});
 
-	it('writes nothing without EXEMPLAR_RESULTS_DIR', async () => {
-		vi.stubEnv('EXEMPLAR_RESULTS_DIR', '');
+	it('writes nothing without BRINE_RESULTS_DIR', async () => {
+		vi.stubEnv('BRINE_RESULTS_DIR', '');
 		scenario(SINGLE, '85fe', (s) => {
 			s.when(() => {});
 			s.then(() => expect(1).toBe(1));

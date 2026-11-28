@@ -1,0 +1,20 @@
+# Brine's own specs: brine, dogfooded on itself with the Rust SDK (crates/brine-test).
+specs = ["specs/**/*.feature"]
+require_seal = true
+require_red = true
+require_assertions = true
+require_values_read = true
+require_typed_outcomes = true
+
+[[layer]]
+name = "core"
+tests = ["crates/brine-core/tests/spec_*.rs"]
+
+[[layer]]
+name = "cli"
+tests = ["crates/brine-cli/tests/spec_*.rs"]
+
+[results]
+# `brine run -- cargo test --workspace` gives each run a fresh directory under
+# .brine/results/runs; only the latest run's SDK records count.
+require_run = true

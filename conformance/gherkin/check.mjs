@@ -1,4 +1,4 @@
-// Parse each file with Cucumber's Gherkin parser: Exemplar specs must stay valid Gherkin.
+// Parse each file with Cucumber's Gherkin parser: Brine specs must stay valid Gherkin.
 import { readFileSync } from 'node:fs';
 import { AstBuilder, GherkinClassicTokenMatcher, Parser } from '@cucumber/gherkin';
 import { IdGenerator } from '@cucumber/messages';

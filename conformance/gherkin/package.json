@@ -1,5 +1,5 @@
 {
-	"name": "exemplar-gherkin-check",
+	"name": "brine-gherkin-check",
 	"private": true,
 	"type": "module",
 	"description": "Checks that every conformance input is valid Gherkin, using Cucumber's own parser",
