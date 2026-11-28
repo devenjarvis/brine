@@ -43,9 +43,9 @@ pub fn scaffold(r: &Resolved, out_path: &str, with_imports: bool) -> String {
     };
     let template: Vec<&str> = r.steps.iter().map(|x| x.text.as_str()).collect();
     if r.rows.is_some() {
-        s.push_str(&format!("scenario.rows({name}, (s, row) => {{\n"));
+        s.push_str(&format!("scenario.rows({name}, '{}', (s, row) => {{\n", r.hash));
     } else {
-        s.push_str(&format!("scenario({name}, (s) => {{\n"));
+        s.push_str(&format!("scenario({name}, '{}', (s) => {{\n", r.hash));
     }
     for (i, step) in steps.iter().enumerate() {
         let arg = if step.values.is_empty() {

@@ -18,7 +18,7 @@ writes tests from the spec alone, a coder agent makes them pass.
 ```
 
 ```ts
-scenario(PICK_INV_002, (s) => {
+scenario(PICK_INV_002, '85fe', (s) => {
 	s.given(({ values: [boxes] }) => setOnHand('Samoas', boxes));
 	s.when(async ({ values: [boxes] }) => (res = await book({ samoas: boxes })));
 	s.then(() => expect(res.body.request.status).toBe('pending'));
@@ -58,9 +58,13 @@ tooling all read them. Exemplar reads the same files strictly:
   `correctly`...), examples without a `Then`, placeholders without a column,
   unknown layers, and rules nobody checks.
 
-Each example has a 4-character hash over its own text and its rule's text.
-Tests are named `<ID>[row]@<hash>: <title>`, so an edit to an example or its
-rule marks its tests stale.
+Each example has a 4-character hash over its own text and its rule's text,
+including the rule's `Always:` and `Not:` lines. A test pins the hash it was
+written against: `scenario(EXAMPLE, '85fe', ...)`. Tests are named
+`<ID>[row]@<pinned hash>: <title>`, so an edit to an example or its rule makes
+the gate report its tests `stale`, and the test itself fails with a
+`SpecMismatchError` until someone reviews it against the spec and re-pins it.
+Regenerating the module never changes a pin.
 
 ## Commands
 
