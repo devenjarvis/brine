@@ -123,15 +123,20 @@ pub struct SealOutcome {
 /// Seal `files` into the manifest at `manifest_path`. Files with green cases are
 /// refused (and left out of the manifest) unless `allow_green`.
 pub fn seal_files(cfg: &Config, files: &[PathBuf], manifest_path: &Path, allow_green: bool) -> Result<SealOutcome, String> {
-    let (tests, any_results) = results::load(cfg)?;
+    let loaded = results::load(cfg)?;
+    if !loaded.problems.is_empty() {
+        return Err(loaded.problems.join("\n"));
+    }
+    let (tests, any_results) = (loaded.tests, loaded.any);
     if !any_results && !allow_green {
         return Err(format!(
-            "no JUnit results found for {:?}: run the tests first (they must fail before the implementation exists), or pass --allow-green",
-            cfg.results.junit
+            "no results found (SDK results in {:?}, JUnit {:?}): run the tests first with `exemplar run -- <command>` \
+             (they must fail before the implementation exists), or pass --allow-green",
+            cfg.results.dir, cfg.results.junit
         ));
     }
     let mut manifest = Manifest::load(manifest_path)?;
-    let mut out = SealOutcome::default();
+    let mut out = SealOutcome { warnings: loaded.warnings, ..Default::default() };
     for f in files {
         let p = if f.is_absolute() { f.clone() } else { cfg.root.join(f) };
         let content = std::fs::read_to_string(&p).map_err(|e| format!("{}: {e}", p.display()))?;
@@ -139,13 +144,11 @@ pub fn seal_files(cfg: &Config, files: &[PathBuf], manifest_path: &Path, allow_g
         // case@hash -> whether any result for it was red
         let mut cases: BTreeMap<String, bool> = BTreeMap::new();
         for t in tests.iter().filter(|t| t.file == rel) {
-            for (case, hash) in results::claims(&t.name) {
-                let red = cases.entry(format!("{case}@{hash}")).or_insert(false);
-                *red |= t.outcome == Outcome::Failed;
-            }
+            let red = cases.entry(format!("{}@{}", t.case, t.pin)).or_insert(false);
+            *red |= t.outcome == Outcome::Failed;
         }
         if cases.is_empty() && any_results {
-            out.warnings.push(format!("{rel}: no test cases for this file in the JUnit results; nothing recorded as red"));
+            out.warnings.push(format!("{rel}: no test cases for this file in the results; nothing recorded as red"));
         }
         let red: BTreeSet<String> = cases.iter().filter(|(_, r)| **r).map(|(c, _)| c.clone()).collect();
         let green: BTreeSet<String> = cases.iter().filter(|(_, r)| !**r).map(|(c, _)| c.clone()).collect();

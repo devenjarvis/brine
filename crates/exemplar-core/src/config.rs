@@ -4,6 +4,8 @@
 //! specs = ["specs/**/*.feature"]
 //! require_seal = true
 //! require_red = false   # true: a case with no failing run recorded at seal time is `unproven`
+//! require_assertions = false   # true: every outcome step must have asserted (SDK step facts)
+//! require_values_read = false  # true: every outcome step must have read all its typed values
 //!
 //! # First match wins, so list narrower globs first.
 //! [[layer]]
@@ -15,6 +17,8 @@
 //! tests = ["workers/api/src/**/*.test.ts"]
 //!
 //! [results]
+//! dir = ".exemplar/results"   # SDK results; `exemplar run` makes runs/<id> here
+//! require_run = false         # true: only results from the latest `exemplar run` count
 //! junit = ["reports/junit/*.xml"]
 //! base = { "reports/junit/worker.xml" = "workers/api" }
 //! ```
@@ -33,6 +37,12 @@ pub struct Config {
     /// A passing case needs a failing run recorded at seal time (else `unproven`).
     #[serde(default)]
     pub require_red: bool,
+    /// Every outcome step of a passing case must have made an assertion (`unasserted` otherwise).
+    #[serde(default)]
+    pub require_assertions: bool,
+    /// Every outcome step of a passing case must have read all its typed values (`unread` otherwise).
+    #[serde(default)]
+    pub require_values_read: bool,
     #[serde(default, rename = "layer")]
     pub layers: Vec<LayerConfig>,
     #[serde(default)]
@@ -49,9 +59,17 @@ pub struct LayerConfig {
     pub tests: Vec<String>,
 }
 
-#[derive(Debug, Clone, Default, Deserialize)]
+#[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Results {
+    /// Root-relative directory for SDK results (`.jsonl`). `exemplar run` puts each run in
+    /// `runs/<id>` here and records the latest in `latest.json`.
+    #[serde(default = "default_results_dir")]
+    pub dir: String,
+    /// Only results from the latest `exemplar run` count.
+    #[serde(default)]
+    pub require_run: bool,
+    /// JUnit XML globs: the fallback for tests that do not use an exemplar SDK.
     #[serde(default)]
     pub junit: Vec<String>,
     /// JUnit file (root-relative) -> the package directory its test paths are relative to,
@@ -60,13 +78,34 @@ pub struct Results {
     pub base: std::collections::BTreeMap<String, String>,
 }
 
+pub const DEFAULT_RESULTS_DIR: &str = ".exemplar/results";
+
+fn default_results_dir() -> String {
+    DEFAULT_RESULTS_DIR.into()
+}
+
+impl Default for Results {
+    fn default() -> Self {
+        Results { dir: default_results_dir(), require_run: false, junit: vec![], base: Default::default() }
+    }
+}
+
 fn default_specs() -> Vec<String> {
     vec!["specs/**/*.feature".into()]
 }
 
 impl Default for Config {
     fn default() -> Self {
-        Config { specs: default_specs(), require_seal: false, require_red: false, layers: vec![], results: Results::default(), root: PathBuf::from(".") }
+        Config {
+            specs: default_specs(),
+            require_seal: false,
+            require_red: false,
+            require_assertions: false,
+            require_values_read: false,
+            layers: vec![],
+            results: Results::default(),
+            root: PathBuf::from("."),
+        }
     }
 }
 

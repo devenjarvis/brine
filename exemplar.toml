@@ -2,6 +2,8 @@
 specs = ["specs/**/*.feature"]
 require_seal = true
 require_red = true
+require_assertions = true
+require_values_read = true
 
 [[layer]]
 name = "core"
@@ -12,5 +14,6 @@ name = "cli"
 tests = ["crates/exemplar-cli/tests/spec_*.rs"]
 
 [results]
-# Written by exemplar-test when EXEMPLAR_JUNIT_DIR=reports/junit.
-junit = ["reports/junit/*.xml"]
+# `exemplar run -- cargo test --workspace` gives each run a fresh directory under
+# .exemplar/results/runs; only the latest run's SDK records count.
+require_run = true

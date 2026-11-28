@@ -31,6 +31,17 @@
  *   resets the counter when a concurrent test starts (the check is skipped if
  *   the counter went down). Assertions made via a test-local `expect` from the
  *   test context are not seen. Use sequential tests for a reliable check.
+ * - Each step's `values` is a Proxy that notes which values the test read
+ *   (by index: `values[0]`, destructuring `({ values: [boxes] })`, spreading,
+ *   iterating). Reading `values.length` reads none.
+ * - Results: with `EXEMPLAR_RESULTS_DIR` set, each case writes one record (a
+ *   JSON line, the format `exemplar gate` and `exemplar seal` read) to its own
+ *   `.jsonl` file there: the case, its pin, the test file relative to the
+ *   project root (the nearest `exemplar.toml` at or above the working
+ *   directory), the outcome, and each step's facts (assertions made, values it
+ *   has, values read), with `EXEMPLAR_RUN_ID` as its `run`.
+ *   `exemplar run -- npx vitest run` sets both. A relative directory is taken
+ *   from the project root.
  */
 
 import { expect, it, type TestOptions } from 'vitest';
@@ -127,21 +138,73 @@ export function bindSteps(steps: readonly StepSpec[], register: (s: Steps) => vo
 	return bound;
 }
 
-/** Run bound steps in order. A failure names the step and shows how far the scenario got. */
-export async function runSteps(bound: Array<[StepSpec, StepFn]>): Promise<void> {
+/** Facts about one step that ran, as reported to the gate. */
+export interface StepFacts {
+	index: number;
+	keyword: Keyword;
+	outcome: 'passed' | 'failed';
+	/** A Then, or an And/But after the first Then. */
+	outcome_step: boolean;
+	/** `expect` calls during the step; `null` when the shared counter was reset mid-step (concurrent tests). */
+	assertions: number | null;
+	/** How many typed values the step has. */
+	values: number;
+	/** Which of them (by index) the test read, ascending. */
+	values_read: number[];
+}
+
+const INDEX = /^(0|[1-9][0-9]*)$/;
+
+/**
+ * `values`, as a Proxy that adds each index read to `read`. Destructuring and
+ * spreading go through the array iterator, which reads indices through the Proxy.
+ */
+export function trackValues(values: readonly Value[], read: Set<number>): readonly Value[] {
+	return new Proxy(values, {
+		get(target, prop, receiver) {
+			if (typeof prop === 'string' && INDEX.test(prop) && Number(prop) < target.length) read.add(Number(prop));
+			return Reflect.get(target, prop, receiver);
+		}
+	});
+}
+
+/**
+ * Run bound steps in order. A failure names the step and shows how far the scenario got.
+ * Each step that runs adds its facts to `facts`, when given.
+ */
+export async function runSteps(bound: Array<[StepSpec, StepFn]>, facts: StepFacts[] = []): Promise<void> {
 	let seenThen = false;
 	for (let i = 0; i < bound.length; i++) {
 		const [step, fn] = bound[i];
 		if (step.keyword === 'Then') seenThen = true;
 		const outcome = seenThen;
+		const read = new Set<number>();
+		const fact: StepFacts = {
+			index: i,
+			keyword: step.keyword,
+			outcome: 'passed',
+			outcome_step: outcome,
+			assertions: null,
+			values: step.values.length,
+			values_read: []
+		};
+		facts.push(fact);
+		const before = expect.getState().assertionCalls;
+		const done = () => {
+			const after = expect.getState().assertionCalls;
+			fact.assertions = after >= before ? after - before : null;
+			fact.values_read = [...read].sort((a, b) => a - b);
+		};
 		try {
-			const before = expect.getState().assertionCalls;
-			await fn(step);
+			await fn({ keyword: step.keyword, text: step.text, values: trackValues(step.values, read) });
+			done();
 			// A lower count means the shared counter was reset mid-step (concurrent tests): unknown, so don't fail.
-			if (outcome && expect.getState().assertionCalls === before) {
+			if (outcome && fact.assertions === 0) {
 				throw new SpecMismatchError('this step made no assertion: an outcome step must call expect()');
 			}
 		} catch (err) {
+			if (fact.assertions === null) done();
+			fact.outcome = 'failed';
 			const trail = bound
 				.map(([s], j) => `${j < i ? '  ok   ' : j === i ? '  FAIL ' : '       '}${s.keyword.toUpperCase()} ${s.text}`)
 				.join('\n');
@@ -167,9 +230,99 @@ function define(
 	options?: TestOptions
 ): void {
 	it(testName(example, pinned, row), options ?? {}, async () => {
-		checkPinned(example, pinned);
-		await runSteps(bindSteps(steps, register));
+		const facts: StepFacts[] = [];
+		let error: unknown;
+		try {
+			checkPinned(example, pinned);
+			await runSteps(bindSteps(steps, register), facts);
+		} catch (err) {
+			error = err;
+		}
+		await report(example, pinned, row, facts, error);
+		if (error !== undefined) throw error;
 	});
+}
+
+/** One case's record: what `exemplar gate` reads (see the README's "Results format"). */
+export interface CaseRecord {
+	version: 1;
+	run: string | null;
+	sdk: string;
+	case: string;
+	example: string;
+	row: string | null;
+	pin: string;
+	title: string;
+	file: string;
+	outcome: 'passed' | 'failed' | 'skipped';
+	message: string;
+	at: number;
+	steps: StepFacts[];
+}
+
+export function caseRecord(
+	example: ExampleSpec,
+	pinned: string,
+	row: RowSpec | undefined,
+	file: string,
+	facts: StepFacts[],
+	error: unknown,
+	run: string | null
+): CaseRecord {
+	return {
+		version: 1,
+		run,
+		sdk: '@exemplar/vitest 0.1.0',
+		case: `${example.id}${row?.id ?? ''}`,
+		example: example.id,
+		row: row?.id ?? null,
+		pin: pinned,
+		title: example.title,
+		file,
+		outcome: error === undefined ? 'passed' : 'failed',
+		message: error === undefined ? '' : error instanceof Error ? error.message : String(error),
+		at: Date.now(),
+		steps: facts
+	};
+}
+
+const written = new Map<string, number>();
+
+/** Write the case's record when `EXEMPLAR_RESULTS_DIR` is set (Node only; loaded lazily). */
+async function report(
+	example: ExampleSpec,
+	pinned: string,
+	row: RowSpec | undefined,
+	facts: StepFacts[],
+	error: unknown
+): Promise<void> {
+	const env = globalThis.process?.env;
+	const dirSetting = env?.EXEMPLAR_RESULTS_DIR;
+	if (!dirSetting) return;
+	const fs = await import('node:fs');
+	const path = await import('node:path');
+	let root = process.cwd();
+	for (let d = root; ; d = path.dirname(d)) {
+		if (fs.existsSync(path.join(d, 'exemplar.toml'))) {
+			root = d;
+			break;
+		}
+		if (path.dirname(d) === d) break;
+	}
+	const testPath = expect.getState().testPath ?? '';
+	const file = (path.isAbsolute(testPath) ? path.relative(root, testPath) : testPath).split(path.sep).join('/');
+	const record = caseRecord(example, pinned, row, file, facts, error, env.EXEMPLAR_RUN_ID || null);
+	const dir = path.resolve(root, dirSetting);
+	// One file per case (a second test claiming the same case in the same file gets `~2`): no two writers share a file.
+	let stem = `${file}--${record.case}`.replace(/[^A-Za-z0-9-]/g, '_');
+	const n = (written.get(stem) ?? 0) + 1;
+	written.set(stem, n);
+	if (n > 1) stem += `~${n}`;
+	const target = path.join(dir, `${stem}.jsonl`);
+	const tmp = path.join(dir, `.${stem}.${process.pid}.${Math.random().toString(36).slice(2)}.tmp`);
+	fs.mkdirSync(dir, { recursive: true });
+	fs.writeFileSync(tmp, JSON.stringify(record) + '\n');
+	fs.renameSync(tmp, target);
 }
 
 export interface ScenarioFn {

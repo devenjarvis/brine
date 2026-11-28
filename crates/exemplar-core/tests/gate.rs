@@ -161,6 +161,11 @@ fn config_rejects_unknown_keys_and_bad_globs() {
     let e = load("g3", "[results]\njunit = [\"r/[\"]\n").unwrap_err();
     assert!(e.contains("r/["), "{e}");
     assert!(load("ok", "require_seal = true\n").is_ok());
+    let ok = load("policy", "require_assertions = true\nrequire_values_read = true\n[results]\ndir = \"out\"\nrequire_run = true\n").unwrap();
+    assert!(ok.require_assertions && ok.require_values_read && ok.results.require_run && ok.results.dir == "out");
+    assert_eq!(load("dirdefault", "").unwrap().results.dir, ".exemplar/results");
+    assert!(load("strictvals", "require_value_read = true\n").unwrap_err().contains("require_value_read"));
+    assert!(load("runtypo", "[results]\nrequire_runs = true\n").unwrap_err().contains("require_runs"));
 }
 
 fn one_case_project(name: &str, config: &str) -> (PathBuf, Config, Vec<resolve::Resolved>, String) {
@@ -328,4 +333,243 @@ fn gate_reads_a_manifest_from_another_path() {
     assert_eq!(by_default.results.iter().find(|r| r.case == "SHOP-TOTAL-001").unwrap().status, Status::Pass);
     let trusted_run = gate(&cfg, &ex, Some(&trusted)).unwrap();
     assert_eq!(trusted_run.results.iter().find(|r| r.case == "SHOP-TOTAL-001").unwrap().status, Status::Modified);
+}
+
+// ---- SDK records (JSONL) and `exemplar run` ----
+
+const SDK_CONFIG: &str = "specs = [\"specs/*.feature\"]\nrequire_seal = true\n\n[[layer]]\nname = \"api\"\ntests = [\"api/**/*.test.ts\"]\n\n[[layer]]\nname = \"unit\"\ntests = [\"src/**/*.test.ts\"]\n\n[results]\njunit = [\"reports/*.xml\"]\n";
+
+/// One SDK record for SHOP-TOTAL-001 (`Given a cart with one $6 item` / `Then the total is $6.00`).
+fn record(run: Option<&str>, case: &str, pin: &str, outcome: &str, at: u64, then_assertions: Option<u64>, then_read: &[usize]) -> String {
+    let (example, row) = match case.strip_prefix("SHOP-TOTAL-003") {
+        Some(r) if !r.is_empty() => ("SHOP-TOTAL-003".to_string(), Some(r.to_string())),
+        _ => (case.to_string(), None),
+    };
+    serde_json::json!({
+        "version": 1, "run": run, "sdk": "test", "case": case, "example": example, "row": row,
+        "pin": pin, "title": "One item", "file": "src/cart.test.ts", "outcome": outcome, "message": if outcome == "failed" { "THEN boom" } else { "" },
+        "at": at,
+        "steps": [
+            {"index": 0, "keyword": "Given", "outcome": "passed", "outcome_step": false, "assertions": 0, "values": 1, "values_read": []},
+            {"index": 1, "keyword": "Then", "outcome": "passed", "outcome_step": true, "assertions": then_assertions, "values": 1, "values_read": then_read}
+        ]
+    })
+    .to_string()
+}
+
+/// Record a run as `exemplar run` would: `runs/<id>/*.jsonl` and `latest.json`.
+fn put_run(root: &Path, id: &str, started: u64, files: &[(&str, String)]) {
+    let dir = root.join(".exemplar/results");
+    fs::create_dir_all(dir.join("runs").join(id)).unwrap();
+    for (name, body) in files {
+        fs::write(dir.join("runs").join(id).join(name), body).unwrap();
+    }
+    let m = exemplar_core::results::RunManifest {
+        version: 1,
+        run: id.into(),
+        dir: format!("runs/{id}"),
+        command: vec!["test".into()],
+        started,
+        finished: started + 1,
+        exit_code: Some(0),
+    };
+    fs::write(dir.join("latest.json"), serde_json::to_string(&m).unwrap()).unwrap();
+}
+
+fn put_loose(root: &Path, name: &str, body: String) {
+    let dir = root.join(".exemplar/results");
+    fs::create_dir_all(&dir).unwrap();
+    fs::write(dir.join(name), body).unwrap();
+}
+
+fn sealed_cart(name: &str, config: &str) -> (PathBuf, Config, Vec<resolve::Resolved>, String) {
+    let (root, cfg, ex, h1) = one_case_project(name, config);
+    put_seal(&root, "src/cart.test.ts", "scenario(SHOP_TOTAL_001, 'ab12', () => {});\n", &[]);
+    (root, cfg, ex, h1)
+}
+
+fn detail(cfg: &Config, ex: &[resolve::Resolved], case: &str) -> (Status, String) {
+    let r = gate(cfg, ex, None).unwrap();
+    let c = r.results.iter().find(|r| r.case == case).unwrap();
+    (c.status, c.detail.clone())
+}
+
+#[test]
+fn sdk_records_count_by_their_fields() {
+    let (root, cfg, ex, h1) = sealed_cart("sdk-fields", SDK_CONFIG);
+    // No test name to pattern-match: case, pin and file are fields.
+    put_run(&root, "r1", 0, &[("a.jsonl", record(Some("r1"), "SHOP-TOTAL-001", &h1, "passed", 5, Some(1), &[0]))]);
+    let report = gate(&cfg, &ex, None).unwrap();
+    assert_eq!(report.run.as_deref(), Some("r1"));
+    assert_eq!(at(&statuses(&cfg, &ex), "SHOP-TOTAL-001", "unit"), Status::Pass);
+
+    put_run(&root, "r2", 0, &[("a.jsonl", record(Some("r2"), "SHOP-TOTAL-001", &h1, "failed", 5, Some(1), &[0]))]);
+    assert_eq!(detail(&cfg, &ex, "SHOP-TOTAL-001"), (Status::Failing, "THEN boom".into()));
+    put_run(&root, "r3", 0, &[("a.jsonl", record(Some("r3"), "SHOP-TOTAL-001", "0000", "passed", 5, Some(1), &[0]))]);
+    assert_eq!(at(&statuses(&cfg, &ex), "SHOP-TOTAL-001", "unit"), Status::Stale);
+    // A record for a row, several lines in one file.
+    let h3 = hash(&ex, "SHOP-TOTAL-003");
+    let two = format!("{}\n{}\n", record(Some("r4"), "SHOP-TOTAL-003a", &h3, "passed", 5, Some(1), &[0]), record(Some("r4"), "SHOP-TOTAL-003b", &h3, "failed", 5, Some(1), &[0]));
+    put_run(&root, "r4", 0, &[("rows.jsonl", two)]);
+    let got = statuses(&cfg, &ex);
+    assert_eq!(at(&got, "SHOP-TOTAL-003a", "unit"), Status::Pass);
+    assert_eq!(at(&got, "SHOP-TOTAL-003b", "unit"), Status::Failing);
+    // The previous run's directory is not read: only the latest counts.
+    assert_eq!(at(&got, "SHOP-TOTAL-001", "unit"), Status::Missing);
+}
+
+#[test]
+fn a_malformed_record_is_an_error_naming_its_line() {
+    let (root, cfg, ex, h1) = sealed_cart("sdk-bad", SDK_CONFIG);
+    put_loose(&root, "a.jsonl", format!("{}\n{{\"version\":1}}\n", record(None, "SHOP-TOTAL-001", &h1, "passed", 1, Some(1), &[0])));
+    let e = gate(&cfg, &ex, None).unwrap_err();
+    assert!(e.starts_with(".exemplar/results/a.jsonl:2: "), "{e}");
+}
+
+#[test]
+fn require_run_counts_only_the_latest_run() {
+    let config = SDK_CONFIG.replace("[results]\n", "[results]\nrequire_run = true\n");
+    let (root, cfg, ex, h1) = sealed_cart("sdk-require-run", &config);
+    // Loose records (no run) and JUnit, but no run recorded: nothing counts, and the gate says why.
+    put_loose(&root, "loose.jsonl", record(None, "SHOP-TOTAL-001", &h1, "passed", 1, Some(1), &[0]));
+    write_junit(&root, "SHOP-TOTAL-001", &h1, false);
+    let report = gate(&cfg, &ex, None).unwrap();
+    assert!(report.problems.iter().any(|p| p.contains("no `exemplar run` recorded")), "{:?}", report.problems);
+    assert!(!report.passed());
+    assert_eq!(at(&statuses(&cfg, &ex), "SHOP-TOTAL-001", "unit"), Status::Missing);
+    assert!(seal_cart(&cfg, &root, true).unwrap_err().contains("no `exemplar run` recorded"));
+
+    // A run that started after the JUnit file was written: the stale JUnit is ignored too.
+    let later = exemplar_core::results::now_ms() + 60_000;
+    put_run(&root, "r1", later, &[]);
+    let report = gate(&cfg, &ex, None).unwrap();
+    assert!(report.problems.is_empty());
+    assert!(report.warnings.iter().any(|w| w.message.contains("reports/junit.xml: older than the latest run")), "{:?}", report.warnings);
+    assert!(report.warnings.iter().any(|w| w.message.contains("not from an `exemplar run`")), "{:?}", report.warnings);
+    assert_eq!(at(&statuses(&cfg, &ex), "SHOP-TOTAL-001", "unit"), Status::Missing);
+
+    // A record in the run's directory carrying another run's ID (left over, or written by hand) is ignored.
+    fs::remove_file(root.join("reports/junit.xml")).unwrap();
+    put_run(&root, "r2", 0, &[("a.jsonl", record(Some("r1"), "SHOP-TOTAL-001", &h1, "passed", 1, Some(1), &[0]))]);
+    let report = gate(&cfg, &ex, None).unwrap();
+    assert!(report.warnings.iter().any(|w| w.message.contains("from run \"r1\", not the latest run r2")), "{:?}", report.warnings);
+    assert_eq!(at(&statuses(&cfg, &ex), "SHOP-TOTAL-001", "unit"), Status::Missing);
+
+    // The run's own record counts.
+    put_run(&root, "r3", 0, &[("a.jsonl", record(Some("r3"), "SHOP-TOTAL-001", &h1, "passed", 1, Some(1), &[0]))]);
+    assert_eq!(at(&statuses(&cfg, &ex), "SHOP-TOTAL-001", "unit"), Status::Pass);
+}
+
+#[test]
+fn loose_records_and_the_run_merge_newest_first() {
+    let (root, cfg, ex, h1) = sealed_cart("sdk-merge", SDK_CONFIG);
+    // Without require_run, records written outside a run (EXEMPLAR_RESULTS_DIR set by hand) count.
+    put_loose(&root, "a.jsonl", record(None, "SHOP-TOTAL-001", &h1, "failed", 10, Some(1), &[0]));
+    assert_eq!(at(&statuses(&cfg, &ex), "SHOP-TOTAL-001", "unit"), Status::Failing);
+    // A later run supersedes the older loose record for the same case and file...
+    put_run(&root, "r1", 0, &[("a.jsonl", record(Some("r1"), "SHOP-TOTAL-001", &h1, "passed", 20, Some(1), &[0]))]);
+    assert_eq!(at(&statuses(&cfg, &ex), "SHOP-TOTAL-001", "unit"), Status::Pass);
+    // ...and a later loose record supersedes the run.
+    put_loose(&root, "a.jsonl", record(None, "SHOP-TOTAL-001", &h1, "failed", 30, Some(1), &[0]));
+    assert_eq!(at(&statuses(&cfg, &ex), "SHOP-TOTAL-001", "unit"), Status::Failing);
+}
+
+#[test]
+fn junit_is_a_fallback_for_tests_the_sdk_does_not_report() {
+    let (root, cfg, ex, h1) = sealed_cart("sdk-junit", SDK_CONFIG);
+    // The same test, reported by the SDK (passed) and by the runner's JUnit reporter (failed, say a retry):
+    // the SDK record wins for that case and file.
+    write_junit(&root, "SHOP-TOTAL-001", &h1, true);
+    put_run(&root, "r1", 0, &[("a.jsonl", record(Some("r1"), "SHOP-TOTAL-001", &h1, "passed", 1, Some(1), &[0]))]);
+    assert_eq!(at(&statuses(&cfg, &ex), "SHOP-TOTAL-001", "unit"), Status::Pass);
+    // A JUnit test for a case the SDK did not report still counts.
+    let h2 = hash(&ex, "SHOP-TOTAL-002");
+    fs::write(
+        root.join("reports/junit.xml"),
+        format!(r#"<testsuite><testcase classname="src/cart.test.ts" name="SHOP-TOTAL-002@{h2}: Two"><failure message="no"/></testcase></testsuite>"#),
+    )
+    .unwrap();
+    assert_eq!(at(&statuses(&cfg, &ex), "SHOP-TOTAL-002", "unit"), Status::Failing);
+}
+
+#[test]
+fn require_assertions_and_values_read_are_gate_policy() {
+    let config = SDK_CONFIG.replace("require_seal = true", "require_seal = true\nrequire_assertions = true\nrequire_values_read = true");
+    let (root, cfg, ex, h1) = sealed_cart("sdk-policy", &config);
+    let run = |assertions: Option<u64>, read: &[usize]| {
+        put_run(&root, "r1", 0, &[("a.jsonl", record(Some("r1"), "SHOP-TOTAL-001", &h1, "passed", 1, assertions, read))]);
+    };
+    run(Some(1), &[0]);
+    assert_eq!(detail(&cfg, &ex, "SHOP-TOTAL-001").0, Status::Pass);
+    // The Given reads nothing: only outcome steps are checked.
+    run(Some(1), &[]);
+    assert_eq!(detail(&cfg, &ex, "SHOP-TOTAL-001"), (Status::Unread, "THEN the total is $6.00: never read value 0 (money 600)".into()));
+    run(Some(0), &[0]);
+    assert_eq!(detail(&cfg, &ex, "SHOP-TOTAL-001"), (Status::Unasserted, "THEN the total is $6.00: made no assertion".into()));
+    run(None, &[0]);
+    assert_eq!(detail(&cfg, &ex, "SHOP-TOTAL-001").1, "THEN the total is $6.00: the SDK could not count its assertions");
+
+    // A record that leaves out the Then step.
+    let mut r: serde_json::Value = serde_json::from_str(&record(Some("r1"), "SHOP-TOTAL-001", &h1, "passed", 1, Some(1), &[0])).unwrap();
+    r["steps"].as_array_mut().unwrap().pop();
+    put_run(&root, "r1", 0, &[("a.jsonl", r.to_string())]);
+    assert_eq!(detail(&cfg, &ex, "SHOP-TOTAL-001"), (Status::Unasserted, "THEN the total is $6.00: not reported by the SDK".into()));
+
+    // JUnit has no step facts, so it cannot meet the policy.
+    fs::remove_dir_all(root.join(".exemplar")).unwrap();
+    write_junit(&root, "SHOP-TOTAL-001", &h1, false);
+    let (st, d) = detail(&cfg, &ex, "SHOP-TOTAL-001");
+    assert_eq!(st, Status::Unasserted);
+    assert!(d.contains("no step facts") && d.contains("reports/junit.xml"), "{d}");
+
+    // A failing case is failing, whatever its facts; a modified file is modified first.
+    run(Some(0), &[]);
+    fs::write(root.join("src/cart.test.ts"), "changed").unwrap();
+    assert_eq!(detail(&cfg, &ex, "SHOP-TOTAL-001").0, Status::Modified);
+}
+
+#[test]
+fn seal_reads_the_red_run_from_sdk_records() {
+    let config = SDK_CONFIG.replace("[results]\n", "[results]\nrequire_run = true\n");
+    let (root, cfg, _ex, h1) = one_case_project("sdk-seal", &config);
+    put_run(&root, "r1", 0, &[("a.jsonl", record(Some("r1"), "SHOP-TOTAL-001", &h1, "failed", 1, Some(1), &[0]))]);
+    let out = seal_cart(&cfg, &root, false).unwrap();
+    assert!(out.refused.is_empty());
+    assert_eq!(Manifest::load(&manifest_path(&root)).unwrap().files["src/cart.test.ts"].red, vec![format!("SHOP-TOTAL-001@{h1}")]);
+    put_run(&root, "r2", 0, &[("a.jsonl", record(Some("r2"), "SHOP-TOTAL-001", &h1, "passed", 1, Some(1), &[0]))]);
+    assert_eq!(seal_cart(&cfg, &root, false).unwrap().refused.len(), 1);
+}
+
+mod booking {
+    include!("../../../conformance/cases/booking/expected.gen.rs");
+}
+
+#[test]
+fn the_rust_sdk_writes_records_core_reads() {
+    use exemplar_test::{Runner, Steps};
+    let dir = std::env::temp_dir().join(format!("exemplar-core-sdk-records-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    let runner = Runner { results_dir: Some(dir.clone()), run_id: Some("r9".into()) };
+    let steps = |row: &'static exemplar_test::RowSpec| {
+        Steps::new(())
+            .given(|_, _| {})
+            .and(|_, _| {})
+            .and(|_, _| {})
+            .when(|_, _| {})
+            .then(move |_, s| s.assert(!s.time(0).is_empty() && !row.str("bookable").is_empty(), "a slot"))
+    };
+    runner.run_rows(&booking::pick::PICK_LEAD_001, "07b5", steps, "src/lead \"quoted\".rs");
+    let mut records = vec![];
+    for e in fs::read_dir(&dir).unwrap() {
+        let p = e.unwrap().path();
+        records.extend(exemplar_core::results::parse_records(&fs::read_to_string(&p).unwrap(), &p.display().to_string()).unwrap());
+    }
+    records.sort_by(|a, b| a.case.cmp(&b.case));
+    assert_eq!(records.iter().map(|r| r.case.as_str()).collect::<Vec<_>>(), ["PICK-LEAD-001a", "PICK-LEAD-001b", "PICK-LEAD-001c", "PICK-LEAD-001d"]);
+    let a = &records[0];
+    assert_eq!((a.run.as_deref(), a.row.as_deref(), a.pin.as_str(), a.file.as_str()), (Some("r9"), Some("a"), "07b5", "src/lead \"quoted\".rs"));
+    assert_eq!(a.outcome, exemplar_core::results::Outcome::Passed);
+    let then = &a.steps[4];
+    assert_eq!((then.keyword.as_str(), then.outcome_step, then.assertions, then.values, then.values_read.clone()), ("Then", true, Some(1), 1, vec![0]));
+    let _ = fs::remove_dir_all(&dir);
 }
