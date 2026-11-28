@@ -14,3 +14,6 @@ toml.workspace = true
 globset.workspace = true
 walkdir.workspace = true
 roxmltree.workspace = true
+
+[dev-dependencies]
+exemplar-test = { path = "../exemplar-test" }

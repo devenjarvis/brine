@@ -3,7 +3,7 @@
 //! diff before committing. Every implementation of the format (this core, and
 //! any port) must produce the same outputs.
 
-use exemplar_core::{fmt, gen_ts, lint, parse, resolve};
+use exemplar_core::{fmt, gen_rust, gen_ts, lint, parse, resolve};
 use std::path::{Path, PathBuf};
 
 const LAYERS: &[&str] = &["unit", "api", "ui", "e2e"];
@@ -41,5 +41,6 @@ fn conformance() {
         let resolved = resolve::resolve(&spec);
         check(&case.join("expected.resolved.json"), &(serde_json::to_string_pretty(&resolved).unwrap() + "\n"));
         check(&case.join("expected.gen.ts"), &gen_ts::generate(spec_path, &resolved));
+        check(&case.join("expected.gen.rs"), &gen_rust::generate(spec_path, &spec.feature.prefix, &resolved));
     }
 }
