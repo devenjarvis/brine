@@ -148,6 +148,7 @@ mod tests {
         let r = Resolved {
             id: "PICK-A-001".into(),
             hash: "0000".into(),
+            full_hash: String::new(),
             feature: "P".into(),
             spec_path: "specs/p.feature".into(),
             rule_id: "R1".into(),

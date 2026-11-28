@@ -3,8 +3,8 @@
 use crate::model::{Example, Rule};
 use sha2::{Digest, Sha256};
 
-fn hex(bytes: &[u8], n: usize) -> String {
-    bytes.iter().map(|b| format!("{b:02x}")).collect::<String>()[..n].to_string()
+fn hex(bytes: &[u8]) -> String {
+    bytes.iter().map(|b| format!("{b:02x}")).collect()
 }
 
 /// An example's version: 4 hex characters over its rule's text (the statement,
@@ -14,6 +14,19 @@ fn hex(bytes: &[u8], n: usize) -> String {
 /// an ID never makes tests stale; any change to the words does, including a
 /// change to the rule it belongs to.
 pub fn example_hash(rule: &Rule, example: &Example) -> String {
+    example_full_hash(rule, example)[..4].to_string()
+}
+
+/// The full SHA-256 (hex) of the same canonical text `example_hash` hashes.
+/// Tests pin the short form; `exemplar seal` records this one, so a spec edit
+/// that happens to keep the 16-bit pin (easy to find by rewording) still shows.
+pub fn example_full_hash(rule: &Rule, example: &Example) -> String {
+    hex(&Sha256::digest(canonical(rule, example).as_bytes()))
+}
+
+/// The text an example's hash covers: its rule's statement, `Always:` and `Not:`
+/// lines, then the example's kind, layers, title, steps and table.
+fn canonical(rule: &Rule, example: &Example) -> String {
     let mut s = String::new();
     s.push_str(&format!("rule {}: {}\n", rule.id, norm(&rule.text)));
     for a in &rule.always {
@@ -34,7 +47,7 @@ pub fn example_hash(rule: &Rule, example: &Example) -> String {
             s.push('\n');
         }
     }
-    hex(&Sha256::digest(s.as_bytes()), 4)
+    s
 }
 
 fn norm(s: &str) -> String {
@@ -80,5 +93,23 @@ mod tests {
         assert_ne!(base, hash_of(&rule(&[], &["x"])));
         assert_ne!(hash_of(&rule(&["x"], &[])), hash_of(&rule(&[], &["x"])));
         assert_eq!(base, hash_of(&rule(&["a"], &["  x "])));
+    }
+
+    #[test]
+    fn the_short_hash_is_a_prefix_of_the_full_one() {
+        let r = rule(&["a"], &[]);
+        let ex = Example {
+            id: None,
+            kind: ExampleKind::Single,
+            layers: vec!["api".into()],
+            title: "E".into(),
+            steps: vec![],
+            table: None,
+            line: 0,
+            tag_line: None,
+        };
+        let full = example_full_hash(&r, &ex);
+        assert_eq!(full.len(), 64);
+        assert!(full.starts_with(&example_hash(&r, &ex)));
     }
 }
