@@ -1,6 +1,6 @@
 /**
- * @exemplar/vitest: Given/When/Then for Vitest, driven by modules that
- * `exemplar gen ts` generates from a spec.
+ * @brine/vitest: Given/When/Then for Vitest, driven by modules that
+ * `brine gen ts` generates from a spec.
  *
  *   scenario(PICK_INV_002, '97c8', (s) => {
  *     s.given('the troop has {boxes} Samoas on hand', ({ boxes }) => seedTroop({ samoas: boxes }));
@@ -20,8 +20,8 @@
  *   destructuring a name the text doesn't have is a compile error), and the
  *   step itself (`keyword`, `text`, `values`) second.
  * - The second argument pins the spec version the test was written against
- *   (the hash `exemplar show` / `exemplar scaffold` print). The test is named
- *   `<ID>@<pinned hash>: <title>`, so `exemplar gate` reports it `stale` when the
+ *   (the hash `brine show` / `brine scaffold` print). The test is named
+ *   `<ID>@<pinned hash>: <title>`, so `brine gate` reports it `stale` when the
  *   spec has moved on. It also fails with a SpecMismatchError until the test is
  *   reviewed against the spec and re-pinned. The pin is never taken from the
  *   generated module, so regenerating cannot silently re-version a test.
@@ -41,14 +41,14 @@
  * - Each step's `values` is a Proxy that notes which values the test read
  *   (by index: `values[0]`, destructuring `({ values: [boxes] })`, spreading,
  *   iterating). Reading `values.length` reads none.
- * - Results: with `EXEMPLAR_RESULTS_DIR` set, each case writes one record (a
- *   JSON line, the format `exemplar gate` and `exemplar seal` read) to its own
+ * - Results: with `BRINE_RESULTS_DIR` set, each case writes one record (a
+ *   JSON line, the format `brine gate` and `brine seal` read) to its own
  *   `.jsonl` file there (`<file>--<case>--<pid>-<thread>.jsonl`, never
  *   replacing another record): the case, its pin, the test file relative to the
- *   project root (the nearest `exemplar.toml` at or above the working
+ *   project root (the nearest `brine.toml` at or above the working
  *   directory), the outcome, and each step's facts (assertions made, values it
- *   has, values read), with `EXEMPLAR_RUN_ID` as its `run`.
- *   `exemplar run -- npx vitest run` sets both. A relative directory is taken
+ *   has, values read), with `BRINE_RUN_ID` as its `run`.
+ *   `brine run -- npx vitest run` sets both. A relative directory is taken
  *   from the project root.
  */
 
@@ -142,7 +142,7 @@ export function checkPinned(example: ExampleSpec, pinned: string): void {
 	if (pinned !== example.hash) {
 		throw new SpecMismatchError(
 			`${example.id}: the spec changed since this test was written (pinned ${pinned}, current ${example.hash}). ` +
-				`Review the test against the spec (\`exemplar checklist ${example.id}\`), then re-pin it to '${example.hash}'.`
+				`Review the test against the spec (\`brine checklist ${example.id}\`), then re-pin it to '${example.hash}'.`
 		);
 	}
 }
@@ -349,7 +349,7 @@ function define(
 	});
 }
 
-/** One case's record: what `exemplar gate` reads (see the README's "Results format"). */
+/** One case's record: what `brine gate` reads (see the README's "Results format"). */
 export interface CaseRecord {
 	version: 1;
 	run: string | null;
@@ -378,7 +378,7 @@ export function caseRecord(
 	return {
 		version: 1,
 		run,
-		sdk: '@exemplar/vitest 0.1.0',
+		sdk: '@brine/vitest 0.1.0',
 		case: `${example.id}${row?.id ?? ''}`,
 		example: example.id,
 		row: row?.id ?? null,
@@ -422,7 +422,7 @@ const nodeProcess = (globalThis as { process?: NodeProcess }).process;
 /** `import(id)` of a Node built-in, without needing its type declarations. */
 const nodeBuiltin = <T>(id: string): Promise<T> => import(/* @vite-ignore */ id) as Promise<T>;
 
-/** Write the case's record when `EXEMPLAR_RESULTS_DIR` is set (Node only; loaded lazily). */
+/** Write the case's record when `BRINE_RESULTS_DIR` is set (Node only; loaded lazily). */
 async function report(
 	example: ExampleSpec,
 	pinned: string,
@@ -431,13 +431,13 @@ async function report(
 	error: unknown
 ): Promise<void> {
 	const env = nodeProcess?.env;
-	const dirSetting = env?.EXEMPLAR_RESULTS_DIR;
+	const dirSetting = env?.BRINE_RESULTS_DIR;
 	if (!nodeProcess || !env || !dirSetting) return;
 	const fs = await nodeBuiltin<NodeFs>('node:fs');
 	const path = await nodeBuiltin<NodePath>('node:path');
 	let root = nodeProcess.cwd();
 	for (let d = root; ; d = path.dirname(d)) {
-		if (fs.existsSync(path.join(d, 'exemplar.toml'))) {
+		if (fs.existsSync(path.join(d, 'brine.toml'))) {
 			root = d;
 			break;
 		}
@@ -445,7 +445,7 @@ async function report(
 	}
 	const testPath = expect.getState().testPath ?? '';
 	const file = (path.isAbsolute(testPath) ? path.relative(root, testPath) : testPath).split(path.sep).join('/');
-	const record = caseRecord(example, pinned, row, file, facts, error, env.EXEMPLAR_RUN_ID || null);
+	const record = caseRecord(example, pinned, row, file, facts, error, env.BRINE_RUN_ID || null);
 	const dir = path.resolve(root, dirSetting);
 	const { threadId } = await nodeBuiltin<{ threadId: number }>('node:worker_threads');
 	// One file per case, never replacing another record: the process and worker thread keep
