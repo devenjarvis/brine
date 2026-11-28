@@ -37,7 +37,7 @@ against the spec and hands each step its values by name.
 | `crates/brine-core` | Parser, linter, formatter, resolver, TS and Rust generators, scaffold, seal, gate. A library, so every front end reads specs the same way. |
 | `crates/brine-cli` | The `brine` binary. |
 | `crates/brine-test` | The Rust SDK: `scenario()` / `scenario_rows()` for `cargo test`, reporting each case to the gate. See [Rust SDK](#rust-sdk). |
-| `packages/brinetest` | The Go SDK: `brinetest.Scenario()` / `ScenarioRows()` for `go test`, reporting each case to the gate. See [Go SDK](#go-sdk). |
+| `packages/brine` | The Go SDK: `brine.Scenario()` / `ScenarioRows()` for `go test`, reporting each case to the gate. See [Go SDK](#go-sdk). |
 | `packages/vitest` | `@brine/vitest`: `scenario()` / `scenario.rows()` for Vitest, reporting each case to the gate. Outcome steps (`Then`, and `And`/`But` after it) must assert: one that calls no `expect` fails the test. |
 | `specs/` | Brine's own specs, tested with the Rust SDK and gated in CI. See [Dogfooding](#dogfooding). |
 | `conformance/cases` | Golden inputs and outputs every implementation must match. |
@@ -373,11 +373,11 @@ per case.
 
 ## Go SDK
 
-`github.com/devenjarvis/brine/packages/brinetest`: Given/When/Then for `go test`,
+`github.com/devenjarvis/brine/packages/brine`: Given/When/Then for `go test`,
 standard library only, so it fits a Wails app's backend or an HTTP API alike.
 
 ```bash
-go get github.com/devenjarvis/brine/packages/brinetest
+go get github.com/devenjarvis/brine/packages/brine
 brine gen go                                  # specs/booking.feature -> specs/booking.gen.go
 brine scaffold PICK-INV-002 --out booking/booking_test.go --write
 brine run -- go test ./...
@@ -385,7 +385,7 @@ brine run -- go test ./...
 
 `brine gen go` writes `<spec>.gen.go` beside each spec, in the Go package of
 the spec's directory (`specs/` -> `package specs`; every spec in a directory
-shares it): one `*brinetest.ExampleSpec` var per example, named after its ID
+shares it): one `*brine.ExampleSpec` var per example, named after its ID
 (`PICK_INV_002`), and `<PREFIX>_EXAMPLES` listing them. The header marks it as
 generated code, so Go linters skip it. A test imports that package from its
 module (`example.com/app/specs`), so the spec directory must be inside the Go
@@ -396,24 +396,24 @@ module whose tests use it: in a repo whose `go.mod` sits in a subdirectory
 func TestPICK_INV_002(t *testing.T) {
 	troop := NewTroop()
 	var res Booking
-	brinetest.Scenario(t, specs.PICK_INV_002, "85fe", brinetest.NewSteps().
-		Given("the troop has {boxes} Samoas on hand", func(s *brinetest.Step) {
+	brine.Scenario(t, specs.PICK_INV_002, "85fe", brine.NewSteps().
+		Given("the troop has {boxes} Samoas on hand", func(s *brine.Step) {
 			troop.SetOnHand("Samoas", s.Int("boxes"))
 		}).
-		When("a parent books {boxes} Samoas", func(s *brinetest.Step) {
+		When("a parent books {boxes} Samoas", func(s *brine.Step) {
 			res = troop.Book("Samoas", s.Int("boxes"))
 		}).
-		Then("the booking is {status}", func(s *brinetest.Step) {
+		Then("the booking is {status}", func(s *brine.Step) {
 			s.Equal(res.Status, s.Str("status"))
 		}).
-		And("the troop has {left} Samoas on hand", func(s *brinetest.Step) {
+		And("the troop has {left} Samoas on hand", func(s *brine.Step) {
 			s.Equal(troop.OnHand("Samoas"), s.Int("left"))
 		}))
 }
 ```
 
 - Each step method takes the step's text (see [Step text](#step-text)) and a
-  `func(s *brinetest.Step)`. Steps share state through the variables their
+  `func(s *brine.Step)`. Steps share state through the variables their
   closures capture. The `Step` gives typed values by name or by index
   (`s.Str("message")`, `s.Int("seats")` or `s.Int(1)`, `s.Num(..)`,
   `s.Money(..)` in cents as `int64`, `s.Date(..)`, `s.Time(..)`,
@@ -436,7 +436,7 @@ func TestPICK_INV_002(t *testing.T) {
   `require_assertions` and `require_values_read`. Row cells read through
   `row.Str("column")` do not count as reading the step's values: read them
   through `s`.
-- `brinetest.ScenarioRows(t, specs.EX, "hash", func(row *brinetest.RowSpec) *brinetest.Steps { ... })`
+- `brine.ScenarioRows(t, specs.EX, "hash", func(row *brine.RowSpec) *brine.Steps { ... })`
   runs every row of an outline as its own case (`PICK-LEAD-001a`, ...), all in
   the one test; declare each row's state inside the function. `row.Get`,
   `row.Str`, `row.Int`, `row.Num` and `row.Money` read the row's cells.
@@ -684,7 +684,7 @@ of its `CLAUDE.md`. See [`plugin/README.md`](plugin/README.md).
 cargo test                       # unit, gate, conformance, SDK and dogfood tests
 BRINE_BLESS=1 cargo test      # rewrite conformance goldens (review the diff)
 cargo install --path crates/brine-cli
-cd packages/brinetest && go vet ./... && go test ./...
+cd packages/brine && go vet ./... && go test ./...
 cd packages/vitest && npm install --legacy-peer-deps && npx vitest run && npm run check
 cd conformance/gherkin && npm install && npm run check   # valid Gherkin, by Cucumber's parser
 ```

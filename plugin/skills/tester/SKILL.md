@@ -1,6 +1,6 @@
 ---
 name: tester
-description: Write and seal tests from a Brine spec (specs/**/*.feature) with the @brine/vitest, brine-test or Go brinetest SDK, without reading the implementation. Use when asked to write, regenerate or fix spec tests for example IDs like PICK-INV-002.
+description: Write and seal tests from a Brine spec (specs/**/*.feature) with the @brine/vitest, brine-test or Go brine SDK, without reading the implementation. Use when asked to write, regenerate or fix spec tests for example IDs like PICK-INV-002.
 ---
 
 # Brine tester
@@ -95,17 +95,17 @@ is ambiguous: report it as a question (below), don't go and look.
    );
    ```
 
-   Go (`brinetest`):
+   Go (`brine`):
 
    ```go
    func TestPICK_INV_002(t *testing.T) {
    	troop := NewTroop()
    	var res Booking
-   	brinetest.Scenario(t, specs.PICK_INV_002, "85fe", brinetest.NewSteps().
-   		Given("the troop has {boxes} Samoas on hand", func(s *brinetest.Step) { troop.SetOnHand("Samoas", s.Int("boxes")) }).
-   		When("a parent books {boxes} Samoas", func(s *brinetest.Step) { res = troop.Book("Samoas", s.Int("boxes")) }).
-   		Then("the booking is {status}", func(s *brinetest.Step) { s.Equal(res.Status, s.Str("status")) }).
-   		And("the troop has {left} Samoas on hand", func(s *brinetest.Step) { s.Equal(troop.OnHand("Samoas"), s.Int("left")) }))
+   	brine.Scenario(t, specs.PICK_INV_002, "85fe", brine.NewSteps().
+   		Given("the troop has {boxes} Samoas on hand", func(s *brine.Step) { troop.SetOnHand("Samoas", s.Int("boxes")) }).
+   		When("a parent books {boxes} Samoas", func(s *brine.Step) { res = troop.Book("Samoas", s.Int("boxes")) }).
+   		Then("the booking is {status}", func(s *brine.Step) { s.Equal(res.Status, s.Str("status")) }).
+   		And("the troop has {left} Samoas on hand", func(s *brine.Step) { s.Equal(troop.OnHand("Samoas"), s.Int("left")) }))
    }
    ```
 
@@ -129,7 +129,7 @@ is ambiguous: report it as a question (below), don't go and look.
      capture (Go).
    - Scenario Outlines: `scenario.rows(EXAMPLE, 'hash', (s, row) => ...)` in
      TS, `scenario_rows(&EXAMPLE, "hash", |row| Steps::new(...))` in Rust,
-     `brinetest.ScenarioRows(t, specs.EXAMPLE, "hash", func(row *brinetest.RowSpec) *brinetest.Steps { ... })`
+     `brine.ScenarioRows(t, specs.EXAMPLE, "hash", func(row *brine.RowSpec) *brine.Steps { ... })`
      in Go (declare each row's state inside that function).
      Placeholders are already filled into each row's steps.
    - Map the spec's words to what the layer can observe ("refused" -> a 409

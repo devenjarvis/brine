@@ -1,7 +1,7 @@
 // The SDK against the conformance goldens: the Go file `brine gen go` writes for each
 // spec that passes lint compiles against this package (internal/golden holds copies that
 // the conformance test keeps current), and scenarios built on them behave as documented.
-package brinetest_test
+package brine_test
 
 import (
 	"encoding/json"
@@ -15,9 +15,9 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/devenjarvis/brine/packages/brinetest"
-	"github.com/devenjarvis/brine/packages/brinetest/internal/golden/booking"
-	"github.com/devenjarvis/brine/packages/brinetest/internal/golden/fmtids"
+	"github.com/devenjarvis/brine/packages/brine"
+	"github.com/devenjarvis/brine/packages/brine/internal/golden/booking"
+	"github.com/devenjarvis/brine/packages/brine/internal/golden/fmtids"
 )
 
 // PICK-SEAT-001's steps, as a test writes them.
@@ -37,37 +37,37 @@ const (
 	leadThen  = "the {slot} slot is {bookable}"
 )
 
-const thisFile = "packages/brinetest/sdk_test.go"
+const thisFile = "packages/brine/sdk_test.go"
 
-func noop(*brinetest.Step) {}
+func noop(*brine.Step) {}
 
-func ok(s *brinetest.Step) { s.Assert(true, "x") }
+func ok(s *brine.Step) { s.Assert(true, "x") }
 
 type slot struct {
 	seats, active int64
 	status        string
 }
 
-func seatSteps() *brinetest.Steps {
+func seatSteps() *brine.Steps {
 	var w slot
-	return brinetest.NewSteps().
-		Given(given, func(s *brinetest.Step) {
+	return brine.NewSteps().
+		Given(given, func(s *brine.Step) {
 			w.seats = int64(s.Int("seats"))
 			w.active = int64(s.Int("active"))
 		}).
-		When(when, func(*brinetest.Step) {
+		When(when, func(*brine.Step) {
 			w.status = "refused"
 			if w.active < w.seats {
 				w.status = "pending"
 			}
 			w.active++
 		}).
-		Then(then, func(s *brinetest.Step) { s.Equal(w.status, "pending") }).
-		And(and, func(s *brinetest.Step) { s.Equal(w.seats-w.active, s.Int("left")) })
+		Then(then, func(s *brine.Step) { s.Equal(w.status, "pending") }).
+		And(and, func(s *brine.Step) { s.Equal(w.seats-w.active, s.Int("left")) })
 }
 
 // A runner that writes no results, whatever BRINE_RESULTS_DIR says.
-var runner = brinetest.Runner{}
+var runner = brine.Runner{}
 
 func must(t *testing.T, cond bool, format string, args ...any) {
 	t.Helper()
@@ -83,15 +83,15 @@ func TestEveryGoldenCompilesAndListsItsExamples(t *testing.T) {
 		ids = append(ids, e.ID)
 	}
 	must(t, reflect.DeepEqual(ids, []string{"SHOP-TOTAL-007", "SHOP-008", "SHOP-009"}), "%v", ids)
-	want := []brinetest.Value{brinetest.Time("10:00"), brinetest.Number(2), brinetest.Number(1)}
+	want := []brine.Value{brine.Time("10:00"), brine.Number(2), brine.Number(1)}
 	must(t, reflect.DeepEqual(booking.PICK_SEAT_001.Steps[0].Values, want), "%v", booking.PICK_SEAT_001.Steps[0].Values)
-	must(t, booking.PICK_LEAD_001.Rows[3].Get("now") == brinetest.Time("16:01"), "%v", booking.PICK_LEAD_001.Rows[3].Get("now"))
+	must(t, booking.PICK_LEAD_001.Rows[3].Get("now") == brine.Time("16:01"), "%v", booking.PICK_LEAD_001.Rows[3].Get("now"))
 	must(t, !booking.PICK_SEAT_001.IsOutline() && booking.PICK_LEAD_001.IsOutline(), "IsOutline")
 }
 
 func TestAPassingScenario(t *testing.T) {
 	r := runner.Run(booking.PICK_SEAT_001, "6a8a", seatSteps())
-	must(t, r.Outcome == brinetest.Passed && r.Message == "", "%+v", r)
+	must(t, r.Outcome == brine.Passed && r.Message == "", "%+v", r)
 	must(t, len(r.Steps) == 4, "%+v", r)
 }
 
@@ -103,11 +103,11 @@ func TestAStalePinFailsAndKeepsThePinInTheName(t *testing.T) {
 }
 
 func TestStepsMustMatchTheSpecInOrder(t *testing.T) {
-	wrong := brinetest.NewSteps().Given(given, noop).Then(then, noop)
+	wrong := brine.NewSteps().Given(given, noop).Then(then, noop)
 	r := runner.Run(booking.PICK_SEAT_001, "6a8a", wrong)
 	must(t, strings.Contains(r.Message, `step 2 is "When a parent books the 10:00 slot tomorrow", so it needs .When(), not .Then()`), "%s", r.Message)
 
-	short := brinetest.NewSteps().Given(given, noop).When(when, noop)
+	short := brine.NewSteps().Given(given, noop).When(when, noop)
 	r = runner.Run(booking.PICK_SEAT_001, "6a8a", short)
 	must(t, strings.Contains(r.Message, "2 step(s) have no code yet") && strings.Contains(r.Message, "And the 10:00 slot tomorrow has 0 seats left"), "%s", r.Message)
 
@@ -120,7 +120,7 @@ func TestStepsMustMatchTheSpecInOrder(t *testing.T) {
 }
 
 func TestAnOutcomeStepMustAssert(t *testing.T) {
-	lazy := brinetest.NewSteps().Given(given, noop).When(when, noop).Then(then, noop).And(and, ok)
+	lazy := brine.NewSteps().Given(given, noop).When(when, noop).Then(then, noop).And(and, ok)
 	r := runner.Run(booking.PICK_SEAT_001, "6a8a", lazy)
 	e := r.Message
 	must(t, strings.HasPrefix(e, "THEN the booking is pending\n"), "%s", e)
@@ -129,10 +129,10 @@ func TestAnOutcomeStepMustAssert(t *testing.T) {
 }
 
 func TestAFailingAssertionNamesItsStep(t *testing.T) {
-	steps := brinetest.NewSteps().
-		Given(given, func(s *brinetest.Step) { s.Int(1) }).
+	steps := brine.NewSteps().
+		Given(given, func(s *brine.Step) { s.Int(1) }).
 		When(when, noop).
-		Then(then, func(s *brinetest.Step) { s.Equal("refused", "pending") }).
+		Then(then, func(s *brine.Step) { s.Equal("refused", "pending") }).
 		And(and, ok)
 	r := runner.Run(booking.PICK_SEAT_001, "6a8a", steps)
 	must(t, strings.HasPrefix(r.Message, "THEN the booking is pending\nassertion `got == want` failed\n   got: \"refused\"\n  want: \"pending\""), "%s", r.Message)
@@ -141,8 +141,8 @@ func TestAFailingAssertionNamesItsStep(t *testing.T) {
 }
 
 func TestAPanicInAStepFailsItWithAStack(t *testing.T) {
-	steps := brinetest.NewSteps().
-		Given(given, func(*brinetest.Step) {
+	steps := brine.NewSteps().
+		Given(given, func(*brine.Step) {
 			var m map[string]int
 			m["x"] = 1
 		}).
@@ -165,16 +165,16 @@ func TestStepFactsRecordAssertionsAndValuesRead(t *testing.T) {
 	// The And step's 0 is never read: the test hardcodes it. That is a fact for the gate
 	// (require_values_read), not a test failure.
 	var seats, active int
-	hardcoded := brinetest.NewSteps().
-		Given(given, func(s *brinetest.Step) { seats, active = s.Int(1), s.Int(2) }).
-		When(when, func(*brinetest.Step) { active++ }).
-		Then(then, func(s *brinetest.Step) { s.Assert(true, "pending") }).
-		And(and, func(s *brinetest.Step) {
+	hardcoded := brine.NewSteps().
+		Given(given, func(s *brine.Step) { seats, active = s.Int(1), s.Int(2) }).
+		When(when, func(*brine.Step) { active++ }).
+		Then(then, func(s *brine.Step) { s.Assert(true, "pending") }).
+		And(and, func(s *brine.Step) {
 			s.Equal(seats-active, 0)
 			s.Assert(true, "twice")
 		})
 	r := runner.Run(booking.PICK_SEAT_001, "6a8a", hardcoded)
-	must(t, r.Outcome == brinetest.Passed, "%+v", r)
+	must(t, r.Outcome == brine.Passed, "%+v", r)
 	var got []facts
 	for _, s := range r.Steps {
 		got = append(got, facts{s.Index, s.OutcomeStep, s.Assertions, s.Values, s.ValuesRead})
@@ -185,33 +185,33 @@ func TestStepFactsRecordAssertionsAndValuesRead(t *testing.T) {
 	must(t, reflect.DeepEqual(r.Unread(), [][2]int{{3, 0}, {3, 1}}), "%v", r.Unread())
 
 	// Reading them all leaves nothing unread; s.Values() reads every value.
-	honest := brinetest.NewSteps().
-		Given(given, func(s *brinetest.Step) { seats, active = s.Int(1), s.Int(2) }).
-		When(when, func(*brinetest.Step) { active++ }).
+	honest := brine.NewSteps().
+		Given(given, func(s *brine.Step) { seats, active = s.Int(1), s.Int(2) }).
+		When(when, func(*brine.Step) { active++ }).
 		Then(then, ok).
-		And(and, func(s *brinetest.Step) {
+		And(and, func(s *brine.Step) {
 			_ = s.Time(0)
 			s.Equal(seats-active, s.Int(1))
 		})
 	r = runner.Run(booking.PICK_SEAT_001, "6a8a", honest)
-	must(t, r.Outcome == brinetest.Passed && len(r.Unread()) == 0, "%+v", r)
-	all := brinetest.NewSteps().Given(given, noop).When(when, noop).Then(then, ok).
-		And(and, func(s *brinetest.Step) { s.Assert(len(s.Values()) == 2, "two values") })
+	must(t, r.Outcome == brine.Passed && len(r.Unread()) == 0, "%+v", r)
+	all := brine.NewSteps().Given(given, noop).When(when, noop).Then(then, ok).
+		And(and, func(s *brine.Step) { s.Assert(len(s.Values()) == 2, "two values") })
 	r = runner.Run(booking.PICK_SEAT_001, "6a8a", all)
-	must(t, r.Outcome == brinetest.Passed && len(r.Unread()) == 0, "%+v", r)
+	must(t, r.Outcome == brine.Passed && len(r.Unread()) == 0, "%+v", r)
 
 	// A failing step is the last one reported.
-	failing := brinetest.NewSteps().Given(given, noop).When(when, func(*brinetest.Step) { panic("boom") }).Then(then, noop).And(and, noop)
+	failing := brine.NewSteps().Given(given, noop).When(when, func(*brine.Step) { panic("boom") }).Then(then, noop).And(and, noop)
 	r = runner.Run(booking.PICK_SEAT_001, "6a8a", failing)
 	must(t, len(r.Steps) == 2 && r.Steps[0].Passed && !r.Steps[1].Passed, "%+v", r.Steps)
 }
 
 func TestWrongValueTypesSayWhatTheyAre(t *testing.T) {
-	steps := brinetest.NewSteps().Given(given, func(s *brinetest.Step) { s.Str(0) }).When(when, noop).Then(then, ok).And(and, ok)
+	steps := brine.NewSteps().Given(given, func(s *brine.Step) { s.Str(0) }).When(when, noop).Then(then, ok).And(and, ok)
 	r := runner.Run(booking.PICK_SEAT_001, "6a8a", steps)
 	must(t, strings.Contains(r.Message, `value 0 of "Given the 10:00 slot tomorrow has 2 seats and 1 active booking" is a time, not a string`), "%s", r.Message)
 
-	steps = brinetest.NewSteps().Given(given, func(s *brinetest.Step) { s.Int(3.5) }).When(when, noop).Then(then, ok).And(and, ok)
+	steps = brine.NewSteps().Given(given, func(s *brine.Step) { s.Int(3.5) }).When(when, noop).Then(then, ok).And(and, ok)
 	r = runner.Run(booking.PICK_SEAT_001, "6a8a", steps)
 	must(t, strings.Contains(r.Message, "a value's key is its {name} (a string) or its index (an int), not float64"), "%s", r.Message)
 }
@@ -238,29 +238,29 @@ func TestEqualComparesNumbersStringsAndBoolsByValue(t *testing.T) {
 	}
 	for _, c := range cases {
 		var got bool
-		steps := brinetest.NewSteps().Given(given, noop).When(when, noop).
-			Then(then, func(s *brinetest.Step) { s.Equal(c.got, c.want) }).And(and, ok)
-		got = runner.Run(booking.PICK_SEAT_001, "6a8a", steps).Outcome == brinetest.Passed
+		steps := brine.NewSteps().Given(given, noop).When(when, noop).
+			Then(then, func(s *brine.Step) { s.Equal(c.got, c.want) }).And(and, ok)
+		got = runner.Run(booking.PICK_SEAT_001, "6a8a", steps).Outcome == brine.Passed
 		must(t, got == c.equal, "Equal(%#v, %#v) passed=%v", c.got, c.want, got)
-		steps = brinetest.NewSteps().Given(given, noop).When(when, noop).
-			Then(then, func(s *brinetest.Step) { s.NotEqual(c.got, c.want) }).And(and, ok)
-		got = runner.Run(booking.PICK_SEAT_001, "6a8a", steps).Outcome == brinetest.Passed
+		steps = brine.NewSteps().Given(given, noop).When(when, noop).
+			Then(then, func(s *brine.Step) { s.NotEqual(c.got, c.want) }).And(and, ok)
+		got = runner.Run(booking.PICK_SEAT_001, "6a8a", steps).Outcome == brine.Passed
 		must(t, got != c.equal, "NotEqual(%#v, %#v) passed=%v", c.got, c.want, got)
 	}
 }
 
 func TestContainsAndNoError(t *testing.T) {
-	steps := brinetest.NewSteps().Given(given, noop).When(when, noop).
-		Then(then, func(s *brinetest.Step) { s.Contains("That time just filled up.", "filled") }).
-		And(and, func(s *brinetest.Step) { s.NoError(fmt.Errorf("seat taken")) })
+	steps := brine.NewSteps().Given(given, noop).When(when, noop).
+		Then(then, func(s *brine.Step) { s.Contains("That time just filled up.", "filled") }).
+		And(and, func(s *brine.Step) { s.NoError(fmt.Errorf("seat taken")) })
 	r := runner.Run(booking.PICK_SEAT_001, "6a8a", steps)
 	must(t, r.Steps[2].Passed && r.Steps[2].Assertions == 1, "%+v", r.Steps)
 	must(t, strings.Contains(r.Message, "unexpected error: seat taken"), "%s", r.Message)
 }
 
-func leadSteps(row *brinetest.RowSpec) *brinetest.Steps {
-	return brinetest.NewSteps().Given(leadGiven, noop).And(leadAnd1, noop).And(leadAnd2, noop).When(leadWhen, noop).
-		Then(leadThen, func(s *brinetest.Step) {
+func leadSteps(row *brine.RowSpec) *brine.Steps {
+	return brine.NewSteps().Given(leadGiven, noop).And(leadAnd1, noop).And(leadAnd2, noop).When(leadWhen, noop).
+		Then(leadThen, func(s *brine.Step) {
 			want := row.Str("bookable")
 			if row.ID == "b" {
 				want = "nope"
@@ -275,7 +275,7 @@ func TestRowsRunEveryRowAndNameEachCase(t *testing.T) {
 	var failed []bool
 	for _, r := range rs {
 		names = append(names, r.Name)
-		failed = append(failed, r.Outcome == brinetest.Failed)
+		failed = append(failed, r.Outcome == brine.Failed)
 	}
 	must(t, reflect.DeepEqual(names, []string{
 		"PICK-LEAD-001a@07b5: A 2-hour lead time on Monday 2026-03-02 (row a)",
@@ -286,7 +286,7 @@ func TestRowsRunEveryRowAndNameEachCase(t *testing.T) {
 	must(t, reflect.DeepEqual(failed, []bool{false, true, false, false}), "%v", failed)
 
 	// A row whose steps panic while being built fails on its own.
-	rs = runner.RunRows(booking.PICK_LEAD_001, "07b5", func(row *brinetest.RowSpec) *brinetest.Steps {
+	rs = runner.RunRows(booking.PICK_LEAD_001, "07b5", func(row *brine.RowSpec) *brine.Steps {
 		if row.ID == "c" {
 			row.Int("nope")
 		}
@@ -296,15 +296,15 @@ func TestRowsRunEveryRowAndNameEachCase(t *testing.T) {
 }
 
 func TestSingleAndTableExamplesNeedTheRightFunction(t *testing.T) {
-	r := runner.Run(booking.PICK_LEAD_001, "07b5", brinetest.NewSteps())
+	r := runner.Run(booking.PICK_LEAD_001, "07b5", brine.NewSteps())
 	must(t, strings.Contains(r.Message, "use ScenarioRows"), "%s", r.Message)
-	rs := runner.RunRows(booking.PICK_SEAT_002, "f47e", func(*brinetest.RowSpec) *brinetest.Steps { return brinetest.NewSteps() })
+	rs := runner.RunRows(booking.PICK_SEAT_002, "f47e", func(*brine.RowSpec) *brine.Steps { return brine.NewSteps() })
 	must(t, len(rs) == 1 && strings.Contains(rs[0].Message, "use Scenario"), "%+v", rs)
 }
 
 func TestStepTextMustMatchTheSpec(t *testing.T) {
 	run := func(text string) string {
-		return runner.Run(booking.PICK_SEAT_001, "6a8a", brinetest.NewSteps().Given(text, noop)).Message
+		return runner.Run(booking.PICK_SEAT_001, "6a8a", brine.NewSteps().Given(text, noop)).Message
 	}
 	e := run("the {time} slot today has {seats} seats and {active} active booking")
 	must(t, strings.HasPrefix(e, `SpecMismatch: step 1 is "Given the 10:00 slot tomorrow has 2 seats and 1 active booking"`), "%s", e)
@@ -318,46 +318,46 @@ func TestStepTextMustMatchTheSpec(t *testing.T) {
 }
 
 func TestParseStepText(t *testing.T) {
-	p, n := brinetest.ParseStepText("a {x} and { {y} }")
+	p, n := brine.ParseStepText("a {x} and { {y} }")
 	must(t, p == "a {} and { {} }" && reflect.DeepEqual(n, []string{"x", "y"}), "%q %q", p, n)
 }
 
 func TestValuesByNameReadTheirSlot(t *testing.T) {
 	var gotTime string
 	var gotSeats int
-	steps := brinetest.NewSteps().
-		Given(given, func(s *brinetest.Step) { gotTime, gotSeats = s.Time("time"), s.Int("seats") }).
+	steps := brine.NewSteps().
+		Given(given, func(s *brine.Step) { gotTime, gotSeats = s.Time("time"), s.Int("seats") }).
 		When(when, noop).Then(then, ok).
-		And(and, func(s *brinetest.Step) { s.Equal(s.Int("left"), 0) })
+		And(and, func(s *brine.Step) { s.Equal(s.Int("left"), 0) })
 	r := runner.Run(booking.PICK_SEAT_001, "6a8a", steps)
-	must(t, r.Outcome == brinetest.Passed && gotTime == "10:00" && gotSeats == 2, "%+v", r)
+	must(t, r.Outcome == brine.Passed && gotTime == "10:00" && gotSeats == 2, "%+v", r)
 	var read [][]int
 	for _, s := range r.Steps {
 		read = append(read, s.ValuesRead)
 	}
 	must(t, reflect.DeepEqual(read, [][]int{{0, 1}, {}, {}, {1}}), "%v", read)
 
-	unknown := brinetest.NewSteps().Given(given, func(s *brinetest.Step) { s.Int("boxes") }).When(when, noop).Then(then, ok).And(and, ok)
+	unknown := brine.NewSteps().Given(given, func(s *brine.Step) { s.Int("boxes") }).When(when, noop).Then(then, ok).And(and, ok)
 	e := runner.Run(booking.PICK_SEAT_001, "6a8a", unknown).Message
 	must(t, strings.Contains(e, "has no {boxes} (it names: {time}, {seats}, {active})"), "%s", e)
 }
 
 func TestAnOutlinePlaceholderIsASlotHoldingTheRowsCell(t *testing.T) {
-	rs := runner.RunRows(booking.PICK_LEAD_001, "07b5", func(row *brinetest.RowSpec) *brinetest.Steps {
-		return brinetest.NewSteps().
-			Given(leadGiven, func(s *brinetest.Step) { s.Equal(s.Int("minutes"), 60) }).
+	rs := runner.RunRows(booking.PICK_LEAD_001, "07b5", func(row *brine.RowSpec) *brine.Steps {
+		return brine.NewSteps().
+			Given(leadGiven, func(s *brine.Step) { s.Equal(s.Int("minutes"), 60) }).
 			And(leadAnd1, noop).
-			And(leadAnd2, func(s *brinetest.Step) {
+			And(leadAnd2, func(s *brine.Step) {
 				if s.Time("now") != row.Str("now") {
 					panic("now")
 				}
 			}).
 			When(leadWhen, noop).
 			// `bookable` is a bare word, not a typed value: it reads as text and holds no values.
-			Then(leadThen, func(s *brinetest.Step) { s.Equal(s.Str("bookable"), row.Str("bookable")) })
+			Then(leadThen, func(s *brine.Step) { s.Equal(s.Str("bookable"), row.Str("bookable")) })
 	})
 	for _, r := range rs {
-		must(t, r.Outcome == brinetest.Passed, "%+v", r)
+		must(t, r.Outcome == brine.Passed, "%+v", r)
 	}
 	must(t, len(rs[0].Steps[4].ValuesRead) == 0, "%v", rs[0].Steps[4].ValuesRead)
 	must(t, reflect.DeepEqual(rs[0].Steps[2].ValuesRead, []int{0}), "%v", rs[0].Steps[2].ValuesRead)
@@ -366,8 +366,8 @@ func TestAnOutlinePlaceholderIsASlotHoldingTheRowsCell(t *testing.T) {
 func TestRowAccessors(t *testing.T) {
 	row := &fmtids.SHOP_009.Rows[1]
 	must(t, row.Int("n") == 10 && row.Num("n") == 10 && row.Money("total") == 6000, "%+v", row)
-	must(t, brinetest.Money(6000).Text() == "6000" && brinetest.Number(2.5).Text() == "2.5", "Text")
-	must(t, fmt.Sprint(brinetest.Time("10:00")) == `Time("10:00")`, "%v", brinetest.Time("10:00"))
+	must(t, brine.Money(6000).Text() == "6000" && brine.Number(2.5).Text() == "2.5", "Text")
+	must(t, fmt.Sprint(brine.Time("10:00")) == `Time("10:00")`, "%v", brine.Time("10:00"))
 }
 
 func listResults(t *testing.T, dir string) []string {
@@ -396,21 +396,21 @@ func read(t *testing.T, path string) string {
 func TestRecordsCarryTheCaseTheTestFileAndStepFacts(t *testing.T) {
 	dir := t.TempDir()
 	pid := os.Getpid()
-	r := brinetest.Runner{ResultsDir: dir, RunID: "run-1"}
+	r := brine.Runner{ResultsDir: dir, RunID: "run-1"}
 	// A record already there under this process's name (a process that exited, whose ID was reused) is kept.
-	taken := fmt.Sprintf("packages_brinetest_sdk_test_go--PICK-SEAT-002--%d.jsonl", pid)
+	taken := fmt.Sprintf("packages_brine_sdk_test_go--PICK-SEAT-002--%d.jsonl", pid)
 	if err := os.WriteFile(filepath.Join(dir, taken), []byte("earlier\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	r.Run(booking.PICK_SEAT_001, "6a8a", seatSteps())
-	r.Run(booking.PICK_SEAT_002, "f47e", brinetest.NewSteps())
+	r.Run(booking.PICK_SEAT_002, "f47e", brine.NewSteps())
 	// A second test claiming the same case in the same file gets its own file.
 	r.Run(booking.PICK_SEAT_001, "6a8a", seatSteps())
 	files := listResults(t, dir)
 	want := []string{
-		fmt.Sprintf("packages_brinetest_sdk_test_go--PICK-SEAT-001--%d.jsonl", pid),
-		fmt.Sprintf("packages_brinetest_sdk_test_go--PICK-SEAT-001--%d~2.jsonl", pid),
-		fmt.Sprintf("packages_brinetest_sdk_test_go--PICK-SEAT-002--%d.2.jsonl", pid),
+		fmt.Sprintf("packages_brine_sdk_test_go--PICK-SEAT-001--%d.jsonl", pid),
+		fmt.Sprintf("packages_brine_sdk_test_go--PICK-SEAT-001--%d~2.jsonl", pid),
+		fmt.Sprintf("packages_brine_sdk_test_go--PICK-SEAT-002--%d.2.jsonl", pid),
 		taken,
 	}
 	must(t, reflect.DeepEqual(files, want), "%q", files)
@@ -418,7 +418,7 @@ func TestRecordsCarryTheCaseTheTestFileAndStepFacts(t *testing.T) {
 
 	pass := read(t, filepath.Join(dir, files[0]))
 	must(t, strings.Count(pass, "\n") == 1 && strings.HasSuffix(pass, "\n"), "%s", pass)
-	must(t, strings.HasPrefix(pass, `{"version":1,"run":"run-1","sdk":"brinetest `), "%s", pass)
+	must(t, strings.HasPrefix(pass, `{"version":1,"run":"run-1","sdk":"brine-go `), "%s", pass)
 	must(t, strings.Contains(pass, `"case":"PICK-SEAT-001","example":"PICK-SEAT-001","row":null,"pin":"6a8a","title":"Booking the last seat","file":"`+thisFile+`","outcome":"passed","message":""`), "%s", pass)
 	must(t, strings.Contains(pass, `{"index":3,"keyword":"And","outcome":"passed","outcome_step":true,"assertions":1,"values":2,"values_read":[1]}`), "%s", pass)
 	fail := read(t, filepath.Join(dir, files[2]))
@@ -440,8 +440,8 @@ func TestRecordsCarryTheCaseTheTestFileAndStepFacts(t *testing.T) {
 
 func TestRowsReportTheCallersFileToo(t *testing.T) {
 	dir := t.TempDir()
-	r := brinetest.Runner{ResultsDir: dir}
-	r.RunRows(booking.PICK_LEAD_001, "07b5", func(*brinetest.RowSpec) *brinetest.Steps { return brinetest.NewSteps() })
+	r := brine.Runner{ResultsDir: dir}
+	r.RunRows(booking.PICK_LEAD_001, "07b5", func(*brine.RowSpec) *brine.Steps { return brine.NewSteps() })
 	files := listResults(t, dir)
 	must(t, len(files) == 4, "%q", files)
 	for i, f := range files {
@@ -524,14 +524,14 @@ func TestScenarioReportsThroughTheEnvironmentAndFailsItsTest(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv("BRINE_RESULTS_DIR", dir)
 	t.Setenv("BRINE_RUN_ID", "run-2")
-	f := inFakeT(func(ft *fakeT) { brinetest.Scenario(ft, booking.PICK_SEAT_001, "6a8a", seatSteps()) })
+	f := inFakeT(func(ft *fakeT) { brine.Scenario(ft, booking.PICK_SEAT_001, "6a8a", seatSteps()) })
 	must(t, !f.Failed(), "%v", f.logs)
 	rec := oneRecord(t, dir)
 	must(t, rec["outcome"] == "passed" && rec["run"] == "run-2" && rec["file"] == thisFile, "%v", rec)
 
 	dir = t.TempDir()
 	t.Setenv("BRINE_RESULTS_DIR", dir)
-	f = inFakeT(func(ft *fakeT) { brinetest.Scenario(ft, booking.PICK_SEAT_001, "0000", seatSteps()) })
+	f = inFakeT(func(ft *fakeT) { brine.Scenario(ft, booking.PICK_SEAT_001, "0000", seatSteps()) })
 	must(t, f.Failed() && len(f.logs) == 1 && strings.HasPrefix(f.logs[0], "PICK-SEAT-001@0000: Booking the last seat\nSpecMismatch"), "%v", f.logs)
 	must(t, oneRecord(t, dir)["outcome"] == "failed", "record")
 }
@@ -539,8 +539,8 @@ func TestScenarioReportsThroughTheEnvironmentAndFailsItsTest(t *testing.T) {
 func TestScenarioRowsFailsWithEveryFailingRow(t *testing.T) {
 	t.Setenv("BRINE_RESULTS_DIR", t.TempDir())
 	f := inFakeT(func(ft *fakeT) {
-		brinetest.ScenarioRows(ft, booking.PICK_LEAD_001, "07b5", func(*brinetest.RowSpec) *brinetest.Steps {
-			return brinetest.NewSteps().Given(leadGiven, noop).And(leadAnd1, noop).And(leadAnd2, noop).When(leadWhen, noop).Then(leadThen, noop)
+		brine.ScenarioRows(ft, booking.PICK_LEAD_001, "07b5", func(*brine.RowSpec) *brine.Steps {
+			return brine.NewSteps().Given(leadGiven, noop).And(leadAnd1, noop).And(leadAnd2, noop).When(leadWhen, noop).Then(leadThen, noop)
 		})
 	})
 	must(t, f.Failed() && len(f.logs) == 1 && strings.HasPrefix(f.logs[0], "4 of 4 row(s) failed"), "%v", f.logs)
@@ -550,9 +550,9 @@ func TestAStepThatStopsTheTestIsStillReported(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv("BRINE_RESULTS_DIR", dir)
 	f := inFakeT(func(ft *fakeT) {
-		brinetest.Scenario(ft, booking.PICK_SEAT_001, "6a8a", brinetest.NewSteps().
+		brine.Scenario(ft, booking.PICK_SEAT_001, "6a8a", brine.NewSteps().
 			Given(given, noop).
-			When(when, func(*brinetest.Step) { ft.Fatalf("no database") }).
+			When(when, func(*brine.Step) { ft.Fatalf("no database") }).
 			Then(then, ok).And(and, ok))
 	})
 	must(t, f.Failed(), "not failed")
@@ -565,8 +565,8 @@ func TestAStepThatStopsTheTestIsStillReported(t *testing.T) {
 	dir = t.TempDir()
 	t.Setenv("BRINE_RESULTS_DIR", dir)
 	inFakeT(func(ft *fakeT) {
-		brinetest.Scenario(ft, booking.PICK_SEAT_001, "6a8a", brinetest.NewSteps().
-			Given(given, func(*brinetest.Step) { ft.SkipNow() }).
+		brine.Scenario(ft, booking.PICK_SEAT_001, "6a8a", brine.NewSteps().
+			Given(given, func(*brine.Step) { ft.SkipNow() }).
 			When(when, noop).Then(then, ok).And(and, ok))
 	})
 	rec = oneRecord(t, dir)
@@ -576,9 +576,9 @@ func TestAStepThatStopsTheTestIsStillReported(t *testing.T) {
 func TestATestMarkedFailedDuringAStepFailsTheStep(t *testing.T) {
 	t.Setenv("BRINE_RESULTS_DIR", "")
 	f := inFakeT(func(ft *fakeT) {
-		brinetest.Scenario(ft, booking.PICK_SEAT_001, "6a8a", brinetest.NewSteps().
+		brine.Scenario(ft, booking.PICK_SEAT_001, "6a8a", brine.NewSteps().
 			Given(given, noop).
-			When(when, func(*brinetest.Step) { ft.Errorf("slow") }).
+			When(when, func(*brine.Step) { ft.Errorf("slow") }).
 			Then(then, ok).And(and, ok))
 	})
 	last := f.logs[len(f.logs)-1]
@@ -588,7 +588,7 @@ func TestATestMarkedFailedDuringAStepFailsTheStep(t *testing.T) {
 func TestARelativeResultsDirIsTakenFromTheProjectRoot(t *testing.T) {
 	t.Setenv("BRINE_RESULTS_DIR", ".brine/x")
 	t.Setenv("BRINE_RUN_ID", "")
-	r := brinetest.RunnerFromEnv()
+	r := brine.RunnerFromEnv()
 	wd, _ := os.Getwd()
 	must(t, r.ResultsDir == filepath.Join(filepath.Dir(filepath.Dir(wd)), ".brine", "x") && r.RunID == "", "%+v", r)
 }

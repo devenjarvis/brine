@@ -4,70 +4,70 @@
 
 package specs
 
-import "github.com/devenjarvis/brine/packages/brinetest"
+import "github.com/devenjarvis/brine/packages/brine"
 
 // SHOP_TOTAL_007 is SHOP-TOTAL-007: One item
-var SHOP_TOTAL_007 = &brinetest.ExampleSpec{
+var SHOP_TOTAL_007 = &brine.ExampleSpec{
 	ID:      "SHOP-TOTAL-007",
 	Hash:    "49f7",
 	Feature: "SHOP",
 	Spec:    "input.feature",
-	Rule:    brinetest.RuleSpec{ID: "R1", Text: "A cart total is the sum of its prices"},
+	Rule:    brine.RuleSpec{ID: "R1", Text: "A cart total is the sum of its prices"},
 	Title:   "One item",
 	Layers:  []string{"unit"},
-	Steps: []brinetest.StepSpec{
-		{Keyword: brinetest.Given, Text: "a cart with one $6 item", Values: []brinetest.Value{brinetest.Money(600)}, Pattern: "a cart with one {} item", Slots: []brinetest.SlotSpec{{Value: brinetest.Money(600), Reads: []int{0}}}},
-		{Keyword: brinetest.Then, Text: "the total is $6.00", Values: []brinetest.Value{brinetest.Money(600)}, Pattern: "the total is {}", Slots: []brinetest.SlotSpec{{Value: brinetest.Money(600), Reads: []int{0}}}},
+	Steps: []brine.StepSpec{
+		{Keyword: brine.Given, Text: "a cart with one $6 item", Values: []brine.Value{brine.Money(600)}, Pattern: "a cart with one {} item", Slots: []brine.SlotSpec{{Value: brine.Money(600), Reads: []int{0}}}},
+		{Keyword: brine.Then, Text: "the total is $6.00", Values: []brine.Value{brine.Money(600)}, Pattern: "the total is {}", Slots: []brine.SlotSpec{{Value: brine.Money(600), Reads: []int{0}}}},
 	},
 }
 
 // SHOP_008 is SHOP-008: Two items
-var SHOP_008 = &brinetest.ExampleSpec{
+var SHOP_008 = &brine.ExampleSpec{
 	ID:      "SHOP-008",
 	Hash:    "48fd",
 	Feature: "SHOP",
 	Spec:    "input.feature",
-	Rule:    brinetest.RuleSpec{ID: "R1", Text: "A cart total is the sum of its prices"},
+	Rule:    brine.RuleSpec{ID: "R1", Text: "A cart total is the sum of its prices"},
 	Title:   "Two items",
 	Layers:  []string{"unit"},
-	Steps: []brinetest.StepSpec{
-		{Keyword: brinetest.Given, Text: "a cart with two $6 items", Values: []brinetest.Value{brinetest.Money(600)}, Pattern: "a cart with two {} items", Slots: []brinetest.SlotSpec{{Value: brinetest.Money(600), Reads: []int{0}}}},
-		{Keyword: brinetest.Then, Text: "the total is $12.00", Values: []brinetest.Value{brinetest.Money(1200)}, Pattern: "the total is {}", Slots: []brinetest.SlotSpec{{Value: brinetest.Money(1200), Reads: []int{0}}}},
+	Steps: []brine.StepSpec{
+		{Keyword: brine.Given, Text: "a cart with two $6 items", Values: []brine.Value{brine.Money(600)}, Pattern: "a cart with two {} items", Slots: []brine.SlotSpec{{Value: brine.Money(600), Reads: []int{0}}}},
+		{Keyword: brine.Then, Text: "the total is $12.00", Values: []brine.Value{brine.Money(1200)}, Pattern: "the total is {}", Slots: []brine.SlotSpec{{Value: brine.Money(1200), Reads: []int{0}}}},
 	},
 }
 
 // SHOP_009 is SHOP-009: Many items
-var SHOP_009 = &brinetest.ExampleSpec{
+var SHOP_009 = &brine.ExampleSpec{
 	ID:      "SHOP-009",
 	Hash:    "4709",
 	Feature: "SHOP",
 	Spec:    "input.feature",
-	Rule:    brinetest.RuleSpec{ID: "R1", Text: "A cart total is the sum of its prices"},
+	Rule:    brine.RuleSpec{ID: "R1", Text: "A cart total is the sum of its prices"},
 	Title:   "Many items",
 	Layers:  []string{},
-	Steps: []brinetest.StepSpec{
-		{Keyword: brinetest.Given, Text: "a cart with <n> items at $6", Values: []brinetest.Value{brinetest.Money(600)}, Pattern: "a cart with {} items at {}", Slots: []brinetest.SlotSpec{{Value: brinetest.String("<n>")}, {Value: brinetest.Money(600), Reads: []int{0}}}},
-		{Keyword: brinetest.Then, Text: "the total is <total>", Pattern: "the total is {}", Slots: []brinetest.SlotSpec{{Value: brinetest.String("<total>")}}},
+	Steps: []brine.StepSpec{
+		{Keyword: brine.Given, Text: "a cart with <n> items at $6", Values: []brine.Value{brine.Money(600)}, Pattern: "a cart with {} items at {}", Slots: []brine.SlotSpec{{Value: brine.String("<n>")}, {Value: brine.Money(600), Reads: []int{0}}}},
+		{Keyword: brine.Then, Text: "the total is <total>", Pattern: "the total is {}", Slots: []brine.SlotSpec{{Value: brine.String("<total>")}}},
 	},
-	Rows: []brinetest.RowSpec{
+	Rows: []brine.RowSpec{
 		{
 			ID:     "a",
-			Values: []brinetest.Cell{{Column: "n", Value: brinetest.Number(1.0)}, {Column: "total", Value: brinetest.Money(600)}},
-			Steps: []brinetest.StepSpec{
-				{Keyword: brinetest.Given, Text: "a cart with 1 items at $6", Values: []brinetest.Value{brinetest.Number(1.0), brinetest.Money(600)}, Pattern: "a cart with {} items at {}", Slots: []brinetest.SlotSpec{{Value: brinetest.Number(1.0), Reads: []int{0}}, {Value: brinetest.Money(600), Reads: []int{1}}}},
-				{Keyword: brinetest.Then, Text: "the total is $6.00", Values: []brinetest.Value{brinetest.Money(600)}, Pattern: "the total is {}", Slots: []brinetest.SlotSpec{{Value: brinetest.Money(600), Reads: []int{0}}}},
+			Values: []brine.Cell{{Column: "n", Value: brine.Number(1.0)}, {Column: "total", Value: brine.Money(600)}},
+			Steps: []brine.StepSpec{
+				{Keyword: brine.Given, Text: "a cart with 1 items at $6", Values: []brine.Value{brine.Number(1.0), brine.Money(600)}, Pattern: "a cart with {} items at {}", Slots: []brine.SlotSpec{{Value: brine.Number(1.0), Reads: []int{0}}, {Value: brine.Money(600), Reads: []int{1}}}},
+				{Keyword: brine.Then, Text: "the total is $6.00", Values: []brine.Value{brine.Money(600)}, Pattern: "the total is {}", Slots: []brine.SlotSpec{{Value: brine.Money(600), Reads: []int{0}}}},
 			},
 		},
 		{
 			ID:     "b",
-			Values: []brinetest.Cell{{Column: "n", Value: brinetest.Number(10.0)}, {Column: "total", Value: brinetest.Money(6000)}},
-			Steps: []brinetest.StepSpec{
-				{Keyword: brinetest.Given, Text: "a cart with 10 items at $6", Values: []brinetest.Value{brinetest.Number(10.0), brinetest.Money(600)}, Pattern: "a cart with {} items at {}", Slots: []brinetest.SlotSpec{{Value: brinetest.Number(10.0), Reads: []int{0}}, {Value: brinetest.Money(600), Reads: []int{1}}}},
-				{Keyword: brinetest.Then, Text: "the total is $60.00", Values: []brinetest.Value{brinetest.Money(6000)}, Pattern: "the total is {}", Slots: []brinetest.SlotSpec{{Value: brinetest.Money(6000), Reads: []int{0}}}},
+			Values: []brine.Cell{{Column: "n", Value: brine.Number(10.0)}, {Column: "total", Value: brine.Money(6000)}},
+			Steps: []brine.StepSpec{
+				{Keyword: brine.Given, Text: "a cart with 10 items at $6", Values: []brine.Value{brine.Number(10.0), brine.Money(600)}, Pattern: "a cart with {} items at {}", Slots: []brine.SlotSpec{{Value: brine.Number(10.0), Reads: []int{0}}, {Value: brine.Money(600), Reads: []int{1}}}},
+				{Keyword: brine.Then, Text: "the total is $60.00", Values: []brine.Value{brine.Money(6000)}, Pattern: "the total is {}", Slots: []brine.SlotSpec{{Value: brine.Money(6000), Reads: []int{0}}}},
 			},
 		},
 	},
 }
 
 // SHOP_EXAMPLES is every example in input.feature.
-var SHOP_EXAMPLES = []*brinetest.ExampleSpec{SHOP_TOTAL_007, SHOP_008, SHOP_009}
+var SHOP_EXAMPLES = []*brine.ExampleSpec{SHOP_TOTAL_007, SHOP_008, SHOP_009}

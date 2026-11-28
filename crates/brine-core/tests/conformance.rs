@@ -17,7 +17,7 @@ fn cases() -> Vec<PathBuf> {
 
 /// Where the Go SDK's copies of the goldens live.
 fn go_goldens() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../packages/brinetest/internal/golden")
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../packages/brine/internal/golden")
 }
 
 fn check(path: &Path, actual: &str) {

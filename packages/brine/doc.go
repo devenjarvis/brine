@@ -1,27 +1,27 @@
-// Package brinetest is Brine's Go SDK: Given/When/Then for `go test`, driven by the
+// Package brine is Brine's Go SDK: Given/When/Then for `go test`, driven by the
 // files `brine gen go` generates from a spec.
 //
 //		import (
 //			"testing"
 //
-//			"github.com/devenjarvis/brine/packages/brinetest"
+//			"github.com/devenjarvis/brine/packages/brine"
 //			"example.com/app/specs" // the package `brine gen go` wrote for specs/booking.feature
 //		)
 //
 //		func TestPICK_INV_002(t *testing.T) {
 //			troop := NewTroop()
 //			var res Booking
-//			brinetest.Scenario(t, specs.PICK_INV_002, "85fe", brinetest.NewSteps().
-//				Given("the troop has {boxes} Samoas on hand", func(s *brinetest.Step) {
+//			brine.Scenario(t, specs.PICK_INV_002, "85fe", brine.NewSteps().
+//				Given("the troop has {boxes} Samoas on hand", func(s *brine.Step) {
 //					troop.SetOnHand("Samoas", s.Int("boxes"))
 //				}).
-//				When("a parent books {boxes} Samoas", func(s *brinetest.Step) {
+//				When("a parent books {boxes} Samoas", func(s *brine.Step) {
 //					res = troop.Book("Samoas", s.Int("boxes"))
 //				}).
-//				Then("the booking is {status}", func(s *brinetest.Step) {
+//				Then("the booking is {status}", func(s *brine.Step) {
 //					s.Equal(res.Status, s.Str("status"))
 //				}).
-//				And("the troop has {left} Samoas on hand", func(s *brinetest.Step) {
+//				And("the troop has {left} Samoas on hand", func(s *brine.Step) {
 //					s.Equal(troop.OnHand("Samoas"), s.Int("left"))
 //				}))
 //		}
@@ -58,4 +58,4 @@
 // with BRINE_RUN_ID as its run. The file is the source file that calls Scenario or
 // ScenarioRows, relative to the project root (the nearest brine.toml at or above the
 // working directory); a caller cannot choose it.
-package brinetest
+package brine

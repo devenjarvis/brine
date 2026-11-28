@@ -1,4 +1,4 @@
-package brinetest
+package brine
 
 import (
 	"fmt"

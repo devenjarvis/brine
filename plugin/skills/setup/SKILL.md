@@ -32,7 +32,7 @@ excuse. Then `brine lint`.
 
 - TypeScript: add `@brine/vitest` as a dev dependency.
 - Rust: add `brine-test` as a dev-dependency.
-- Go: `go get github.com/devenjarvis/brine/packages/brinetest`. `brine gen go`
+- Go: `go get github.com/devenjarvis/brine/packages/brine`. `brine gen go`
   writes each spec's file into the Go package of the spec's directory
   (`specs/` -> `package specs`), so that directory must be inside the Go module
   whose tests import it (in a repo whose `go.mod` is not at the root, keep the

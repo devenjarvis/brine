@@ -2,18 +2,18 @@
 //!
 //! The file belongs to the Go package of the spec's directory (`specs/booking.feature` ->
 //! `package specs`), so every spec in a directory shares one package. It holds one
-//! `*brinetest.ExampleSpec` var per example, named after its ID (`PICK_SEAT_001`), and
+//! `*brine.ExampleSpec` var per example, named after its ID (`PICK_SEAT_001`), and
 //! `<PREFIX>_EXAMPLES` listing them. A test imports the package (`<module>/specs`) and the
-//! SDK (`github.com/devenjarvis/brine/packages/brinetest`).
+//! SDK (`github.com/devenjarvis/brine/packages/brine`).
 
 use crate::gen_ts::const_name;
 use crate::resolve::{Resolved, ResolvedStep};
 use crate::values::Value;
 
 /// The Go SDK's import path.
-pub const SDK_MODULE: &str = "github.com/devenjarvis/brine/packages/brinetest";
+pub const SDK_MODULE: &str = "github.com/devenjarvis/brine/packages/brine";
 /// The Go SDK's package name.
-pub const SDK_PACKAGE: &str = "brinetest";
+pub const SDK_PACKAGE: &str = "brine";
 
 /// Where a spec's generated file goes.
 pub fn module_path(spec_path: &str) -> String {
@@ -203,8 +203,8 @@ mod tests {
     fn literals_escape() {
         assert_eq!(lit("a \"b\" \\ c\n"), r#""a \"b\" \\ c\n""#);
         assert_eq!(lit("caf\u{e9}\u{1}"), "\"caf\u{e9}\\x01\"");
-        assert_eq!(value(&Value::Number(-1.0)), "brinetest.Number(-1.0)");
-        assert_eq!(value(&Value::Number(2.5)), "brinetest.Number(2.5)");
-        assert_eq!(value(&Value::Money(-150)), "brinetest.Money(-150)");
+        assert_eq!(value(&Value::Number(-1.0)), "brine.Number(-1.0)");
+        assert_eq!(value(&Value::Number(2.5)), "brine.Number(2.5)");
+        assert_eq!(value(&Value::Money(-150)), "brine.Money(-150)");
     }
 }

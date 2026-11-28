@@ -1,4 +1,4 @@
-package brinetest
+package brine
 
 import (
 	"bytes"
@@ -46,7 +46,7 @@ type record struct {
 func Record(run string, r CaseResult, example *ExampleSpec, pinned string, row *RowSpec, file string) string {
 	rec := record{
 		Version: 1,
-		SDK:     "brinetest " + Version,
+		SDK:     "brine-go " + Version,
 		Case:    example.ID,
 		Example: example.ID,
 		Pin:     pinned,
@@ -80,7 +80,7 @@ func Record(run string, r CaseResult, example *ExampleSpec, pinned string, row *
 	enc := json.NewEncoder(&b)
 	enc.SetEscapeHTML(false)
 	if err := enc.Encode(rec); err != nil {
-		panic(fmt.Sprintf("brinetest: encoding a record: %v", err))
+		panic(fmt.Sprintf("brine: encoding a record: %v", err))
 	}
 	return b.String() // Encode ends it with a newline
 }
@@ -103,7 +103,7 @@ func (r Runner) report(res CaseResult, example *ExampleSpec, pinned string, row 
 	}, file+"--"+caseID)
 	// The process ID keeps test binaries (go test runs one per package) from overwriting each other's records.
 	if err := writeNew(r.ResultsDir, unique(fmt.Sprintf("%s--%d", stem, os.Getpid())), line); err != nil {
-		panic(fmt.Sprintf("brinetest: could not write results to %s (BRINE_RESULTS_DIR): %v", r.ResultsDir, err))
+		panic(fmt.Sprintf("brine: could not write results to %s (BRINE_RESULTS_DIR): %v", r.ResultsDir, err))
 	}
 }
 
