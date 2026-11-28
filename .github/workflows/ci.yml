@@ -4,29 +4,189 @@ on:
   push:
     branches: [main]
   pull_request:
+  # A code owner's approving review is what lets a PR change exemplar.seals.json or
+  # exemplar.toml (see the gate job), so a review re-runs CI.
+  pull_request_review:
+    types: [submitted, dismissed]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name != 'push' }}
 
 jobs:
+  # The PR's own consistency: lint, formatting and generated code, with the PR's build.
   rust:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: clippy
       - uses: Swatinem/rust-cache@v2
       - run: cargo clippy --workspace --all-targets -- -D warnings
-      # `exemplar run` gives the tests a fresh results directory and run ID; exemplar-test
-      # writes one record per spec case there, and the gate below reads only this run's.
-      - run: cargo run -q -p exemplar-cli -- run -- cargo test --workspace
-      # Dogfood: exemplar's own specs (specs/) must be formatted, generated, and pass its gate.
+      # Dogfood: exemplar's own specs (specs/) must be formatted and generated.
       - run: cargo run -q -p exemplar-cli -- fmt --check
       - run: cargo run -q -p exemplar-cli -- gen rust --check
-      - run: cargo run -q -p exemplar-cli -- gate --report reports/gate.json
+
+  # The trusted side, built from the base branch (on push to main: the pushed commit, which
+  # is already trusted): the exemplar binary that runs and judges the tests, and the seal
+  # manifest, config and CODEOWNERS the gate trusts. No code from the PR runs in this job.
+  trusted-exemplar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'push' && github.sha || github.event.pull_request.base.ref }}
+          persist-credentials: false
+      - id: rev
+        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+      - id: cache
+        uses: actions/cache@v4
+        with:
+          path: trusted-bin
+          key: exemplar-trusted-${{ runner.os }}-${{ steps.rev.outputs.sha }}
+      - if: steps.cache.outputs.cache-hit != 'true'
+        uses: dtolnay/rust-toolchain@stable
+      - if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          cargo build --locked -p exemplar-cli
+          mkdir -p trusted-bin
+          cp target/debug/exemplar trusted-bin/exemplar
+      - name: Collect the trusted files
+        run: |
+          mkdir -p trusted
+          cp trusted-bin/exemplar trusted/exemplar
+          cp exemplar.seals.json exemplar.toml trusted/
+          if [ -f .github/CODEOWNERS ]; then cp .github/CODEOWNERS trusted/CODEOWNERS; fi
+          echo "${{ steps.rev.outputs.sha }}" > trusted/REV
+      - uses: actions/upload-artifact@v4
+        with:
+          name: trusted-exemplar
+          path: trusted/
+          if-no-files-found: error
+
+  # The PR's tests, run through the trusted `exemplar run`. The SDK they use
+  # (crates/exemplar-test) is still the PR's: that is inherent to dogfooding.
+  test:
+    needs: trusted-exemplar
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - uses: actions/download-artifact@v4
+        with:
+          name: trusted-exemplar
+          path: ${{ runner.temp }}/trusted
+      - run: chmod +x "$RUNNER_TEMP/trusted/exemplar"
+      # `exemplar run` gives the tests a fresh results directory and run ID; exemplar-test
+      # writes one record per spec case there, and the gate reads only this run's.
+      - run: '"$RUNNER_TEMP/trusted/exemplar" run -- cargo test --workspace'
+      # Uploaded even when tests fail, so the gate can say which cases failed.
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: exemplar-results
+          path: .exemplar/results/
+          include-hidden-files: true
+          if-no-files-found: error
+
+  # The trusted gate judges the PR's tree on a fresh runner that runs no PR code: the
+  # binary, manifest and config come from trusted-exemplar, the results from test.
+  gate:
+    needs: [trusted-exemplar, test]
+    if: always() && needs.trusted-exemplar.result == 'success'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read # to read the reviews that approve a re-seal
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: trusted-exemplar
+          path: ${{ runner.temp }}/trusted
+      - uses: actions/download-artifact@v4
+        with:
+          name: exemplar-results
+          path: .exemplar/results
+      - run: chmod +x "$RUNNER_TEMP/trusted/exemplar"
+      - id: trust
+        name: Choose the seal manifest and config
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          T="$RUNNER_TEMP/trusted"
+          if [ "$EVENT" = push ]; then
+            # main is the trusted ref: its manifest is used as is.
+            echo "seals=exemplar.seals.json" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "Trusted ref: $(cat "$T/REV")"
+          if cmp -s "$T/exemplar.seals.json" exemplar.seals.json && cmp -s "$T/exemplar.toml" exemplar.toml; then
+            echo "seals=$T/exemplar.seals.json" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          # The PR changes the manifest or the config: a re-seal. It is gated with the PR's
+          # copies only once a code owner of exemplar.seals.json (per the base branch's
+          # CODEOWNERS) has approved the PR's head commit.
+          approvers=""
+          if [ -f "$T/CODEOWNERS" ]; then
+            approvers=$(awk '$1 == "/exemplar.seals.json" || $1 == "exemplar.seals.json" { line = $0 }
+              END { n = split(line, f, " "); for (i = 2; i <= n; i++) if (f[i] ~ /^@[^\/]+$/) print substr(f[i], 2) }' "$T/CODEOWNERS")
+          fi
+          approved=""
+          if [ -n "$approvers" ]; then
+            # Each approver's latest review that is not a plain comment; an APPROVED one on
+            # the head commit counts (a later push or a dismissal undoes it).
+            approved=$(gh api --paginate "repos/$REPO/pulls/$PR/reviews" \
+              | jq -rs --arg head "$HEAD_SHA" --arg who "$approvers" '
+                  ($who | split("\n")) as $ok
+                  | [ .[][] | select(.state != "COMMENTED") | select(.user.login as $u | $ok | index($u)) ]
+                  | group_by(.user.login) | map(last)
+                  | map(select(.state == "APPROVED" and .commit_id == $head) | .user.login) | join(", ")')
+          fi
+          if [ -n "$approved" ]; then
+            echo "::notice title=Re-seal approved::Approved by $approved on $HEAD_SHA: gating with the PR's exemplar.seals.json and exemplar.toml."
+            echo "seals=exemplar.seals.json" >> "$GITHUB_OUTPUT"
+          else
+            # Gate with the base branch's copies (so the report says what they make of the
+            # tree), then fail regardless: a change to the manifest or config that passed
+            # here would merge and become the trusted copy for every later PR.
+            echo "::error title=Re-seal needs a code owner::This PR changes exemplar.seals.json or exemplar.toml. It fails until a code owner of exemplar.seals.json (${approvers:-none listed in the base branch's .github/CODEOWNERS}) approves its head commit; meanwhile it is gated with the base branch's copies."
+            cp "$T/exemplar.toml" exemplar.toml
+            echo "seals=$T/exemplar.seals.json" >> "$GITHUB_OUTPUT"
+            echo "unapproved=true" >> "$GITHUB_OUTPUT"
+          fi
+      - run: '"$RUNNER_TEMP/trusted/exemplar" gate --seals "$SEALS" --report reports/gate.json'
+        env:
+          SEALS: ${{ steps.trust.outputs.seals }}
+      - if: steps.trust.outputs.unapproved == 'true'
+        run: |
+          echo "::error::Changes to exemplar.seals.json or exemplar.toml need a code owner's approving review of the head commit."
+          exit 1
 
   sdk:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -37,6 +197,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: 22
