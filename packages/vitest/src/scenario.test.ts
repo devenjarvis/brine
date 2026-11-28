@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { threadId } from 'node:worker_threads';
 
 // Capture what scenario() registers instead of running it as a real test.
 const registered: Array<{ name: string; body: () => Promise<void> }> = [];
@@ -99,7 +100,7 @@ describe('results records', () => {
 		await registered[0].body();
 		const [only, ...rest] = records();
 		expect(rest).toEqual([]);
-		expect(only.f).toBe('packages_vitest_src_scenario_test_ts--SHOP-001.jsonl');
+		expect(only.f).toBe(`packages_vitest_src_scenario_test_ts--SHOP-001--${process.pid}-${threadId}.jsonl`);
 		expect(only.lines).toHaveLength(1);
 		const r = only.lines[0];
 		expect({ ...r, at: 0 }).toEqual({
@@ -130,10 +131,22 @@ describe('results records', () => {
 		for (const r of registered) await r.body().catch(() => {});
 		const got = records().map(({ f, lines: [r] }) => [f, r.case, r.row, r.outcome, r.steps.length]);
 		expect(got).toEqual([
-			['packages_vitest_src_scenario_test_ts--SHOP-001a.jsonl', 'SHOP-001a', 'a', 'failed', 0],
-			['packages_vitest_src_scenario_test_ts--SHOP-001b.jsonl', 'SHOP-001b', 'b', 'failed', 0]
+			[`packages_vitest_src_scenario_test_ts--SHOP-001a--${process.pid}-${threadId}.jsonl`, 'SHOP-001a', 'a', 'failed', 0],
+			[`packages_vitest_src_scenario_test_ts--SHOP-001b--${process.pid}-${threadId}.jsonl`, 'SHOP-001b', 'b', 'failed', 0]
 		]);
 		expect(records()[0].lines[0].message).toMatch(/pinned 0000, current 85fe/);
+	});
+
+	it('never replaces a record already there (another process with the same ID)', async () => {
+		const taken = `packages_vitest_src_scenario_test_ts--SHOP-777--${process.pid}-${threadId}`;
+		writeFileSync(join(dir, `${taken}.jsonl`), 'earlier\n');
+		scenario({ ...SINGLE, id: 'SHOP-777' }, '85fe', (s) => {
+			s.when(({ values: [n] }) => void n);
+			s.then(() => expect(1).toBe(1));
+		});
+		await registered[registered.length - 1].body();
+		expect(readdirSync(dir).sort()).toEqual([`${taken}.2.jsonl`, `${taken}.jsonl`]);
+		expect(readFileSync(join(dir, `${taken}.jsonl`), 'utf8')).toBe('earlier\n');
 	});
 
 	it('writes nothing without EXEMPLAR_RESULTS_DIR', async () => {

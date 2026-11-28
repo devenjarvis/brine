@@ -357,21 +357,29 @@ fn record(run: Option<&str>, case: &str, pin: &str, outcome: &str, at: u64, then
     .to_string()
 }
 
-/// Record a run as `exemplar run` would: `runs/<id>/*.jsonl` and `latest.json`.
+/// Record a run as `exemplar run` would: `runs/<id>/*.jsonl`, the tree as it is now, and `latest.json`.
 fn put_run(root: &Path, id: &str, started: u64, files: &[(&str, String)]) {
+    put_run_exiting(root, id, started, files, Some(0));
+}
+
+fn put_run_exiting(root: &Path, id: &str, started: u64, files: &[(&str, String)], exit_code: Option<i32>) {
     let dir = root.join(".exemplar/results");
-    fs::create_dir_all(dir.join("runs").join(id)).unwrap();
+    let run_dir = dir.join("runs").join(id);
+    fs::create_dir_all(&run_dir).unwrap();
     for (name, body) in files {
-        fs::write(dir.join("runs").join(id).join(name), body).unwrap();
+        fs::write(run_dir.join(name), body).unwrap();
     }
+    let tree = exemplar_core::tree::scan(&Config::load(root).unwrap()).unwrap();
+    exemplar_core::tree::save(&run_dir, &tree).unwrap();
     let m = exemplar_core::results::RunManifest {
-        version: 1,
+        version: exemplar_core::results::RUN_VERSION,
         run: id.into(),
         dir: format!("runs/{id}"),
         command: vec!["test".into()],
         started,
         finished: started + 1,
-        exit_code: Some(0),
+        exit_code,
+        tree: Some(tree.fingerprint()),
     };
     fs::write(dir.join("latest.json"), serde_json::to_string(&m).unwrap()).unwrap();
 }
@@ -558,7 +566,7 @@ fn the_rust_sdk_writes_records_core_reads() {
             .when(|_, _| {})
             .then(move |_, s| s.assert(!s.time(0).is_empty() && !row.str("bookable").is_empty(), "a slot"))
     };
-    runner.run_rows(&booking::pick::PICK_LEAD_001, "07b5", steps, "src/lead \"quoted\".rs");
+    runner.run_rows(&booking::pick::PICK_LEAD_001, "07b5", steps);
     let mut records = vec![];
     for e in fs::read_dir(&dir).unwrap() {
         let p = e.unwrap().path();
@@ -567,9 +575,198 @@ fn the_rust_sdk_writes_records_core_reads() {
     records.sort_by(|a, b| a.case.cmp(&b.case));
     assert_eq!(records.iter().map(|r| r.case.as_str()).collect::<Vec<_>>(), ["PICK-LEAD-001a", "PICK-LEAD-001b", "PICK-LEAD-001c", "PICK-LEAD-001d"]);
     let a = &records[0];
-    assert_eq!((a.run.as_deref(), a.row.as_deref(), a.pin.as_str(), a.file.as_str()), (Some("r9"), Some("a"), "07b5", "src/lead \"quoted\".rs"));
+    assert_eq!((a.run.as_deref(), a.row.as_deref(), a.pin.as_str(), a.file.as_str()), (Some("r9"), Some("a"), "07b5", "crates/exemplar-core/tests/gate.rs"));
     assert_eq!(a.outcome, exemplar_core::results::Outcome::Passed);
     let then = &a.steps[4];
     assert_eq!((then.keyword.as_str(), then.outcome_step, then.assertions, then.values, then.values_read.clone()), ("Then", true, Some(1), 1, vec![0]));
+    // Strings with quotes survive the SDK's JSON.
+    let quoted = exemplar_test::record(None, &exemplar_test::CaseResult { name: "n".into(), error: Some("a \"b\"\n\tc".into()), steps: vec![], seconds: 0.0 }, &booking::pick::PICK_SEAT_001, "6a8a", None, "src/lead \"quoted\".rs");
+    let r = &exemplar_core::results::parse_records(&quoted, "q").unwrap()[0];
+    assert_eq!((r.file.as_str(), r.message.as_str()), ("src/lead \"quoted\".rs", "a \"b\"\n\tc"));
     let _ = fs::remove_dir_all(&dir);
+}
+
+// ---- Results that do not reflect the tree ----
+
+/// Only SHOP-TOTAL-001 (unit), so a clean report can pass.
+fn only_001(ex: &[resolve::Resolved]) -> Vec<resolve::Resolved> {
+    ex.iter().filter(|e| e.id == "SHOP-TOTAL-001").cloned().collect()
+}
+
+fn require_run_config() -> String {
+    SDK_CONFIG.replace("[results]\n", "[results]\nrequire_run = true\n")
+}
+
+#[test]
+fn the_normal_flow_passes() {
+    let (root, cfg, ex, h1) = sealed_cart("flow", &require_run_config());
+    fs::write(root.join("src/cart.ts"), "export const total = 600;\n").unwrap();
+    put_run(&root, "r1", 0, &[("a.jsonl", record(Some("r1"), "SHOP-TOTAL-001", &h1, "passed", 1, Some(1), &[0]))]);
+    let report = gate(&cfg, &only_001(&ex), None).unwrap();
+    assert!(report.passed(), "{:?} {:?}", report.problems, report.results);
+}
+
+#[test]
+fn a_run_whose_command_failed_fails_the_gate_but_seals() {
+    let (root, cfg, ex, h1) = sealed_cart("exit", &require_run_config());
+    let pass = || vec![("a.jsonl", record(Some("r1"), "SHOP-TOTAL-001", &h1, "passed", 1, Some(1), &[0]))];
+    // Every record passed, but the command exited 101 (say, another test binary failed or crashed).
+    put_run_exiting(&root, "r1", 0, &pass(), Some(101));
+    let report = gate(&cfg, &only_001(&ex), None).unwrap();
+    assert!(!report.passed());
+    assert!(report.problems.iter().any(|p| p.contains("exited with code 101") && p.contains("require_clean_exit")), "{:?}", report.problems);
+    put_run_exiting(&root, "r1", 0, &pass(), None);
+    assert!(gate(&cfg, &only_001(&ex), None).unwrap().problems.iter().any(|p| p.contains("ended by a signal")));
+    // It can be turned off.
+    let off = Config::load(&root).map(|mut c| {
+        c.results.require_clean_exit = false;
+        c
+    });
+    assert!(gate(&off.unwrap(), &only_001(&ex), None).unwrap().passed());
+
+    // Seal reads red runs, which exit non-zero.
+    put_run_exiting(&root, "r2", 0, &[("a.jsonl", record(Some("r2"), "SHOP-TOTAL-001", &h1, "failed", 1, Some(1), &[0]))], Some(101));
+    let out = seal_cart(&cfg, &root, false).unwrap();
+    assert!(out.refused.is_empty() && out.sealed.len() == 1, "{out:?}");
+}
+
+#[test]
+fn a_run_of_another_tree_fails_the_gate() {
+    let (root, cfg, ex, h1) = sealed_cart("stale-tree", &require_run_config());
+    fs::write(root.join("src/cart.ts"), "export const total = 600;\n").unwrap();
+    put_run(&root, "r1", 0, &[("a.jsonl", record(Some("r1"), "SHOP-TOTAL-001", &h1, "passed", 1, Some(1), &[0]))]);
+    assert!(gate(&cfg, &only_001(&ex), None).unwrap().passed());
+
+    // The implementation changes after the run, and the gate is run without running the tests again.
+    fs::write(root.join("src/cart.ts"), "export const total = 0; // bug\n").unwrap();
+    let report = gate(&cfg, &only_001(&ex), None).unwrap();
+    assert!(!report.passed());
+    let p = report.problems.join("\n");
+    assert!(p.contains("the tree changed since the latest run (r1) started: src/cart.ts;") && p.contains("exemplar run -- test"), "{p}");
+    // A new file counts, and so does a removed one.
+    fs::write(root.join("src/cart.ts"), "export const total = 600;\n").unwrap();
+    assert!(gate(&cfg, &only_001(&ex), None).unwrap().passed());
+    fs::write(root.join("src/extra.ts"), "x").unwrap();
+    assert!(gate(&cfg, &only_001(&ex), None).unwrap().problems.join("\n").contains(": src/extra.ts;"));
+    fs::remove_file(root.join("src/extra.ts")).unwrap();
+    fs::remove_file(root.join("src/cart.ts")).unwrap();
+    assert!(gate(&cfg, &only_001(&ex), None).unwrap().problems.join("\n").contains(": src/cart.ts;"));
+    fs::write(root.join("src/cart.ts"), "export const total = 600;\n").unwrap();
+
+    // Sealing, writing results and JUnit files do not change the tree.
+    seal_cart(&cfg, &root, true).unwrap();
+    write_junit(&root, "SHOP-TOTAL-002", &h1, false);
+    put_loose(&root, "loose.jsonl", record(None, "SHOP-TOTAL-001", &h1, "passed", 1, Some(1), &[0]));
+    assert!(gate(&cfg, &only_001(&ex), None).unwrap().problems.is_empty());
+
+    // It can be turned off; a run with no fingerprint fails while it is on.
+    let mut off = Config::load(&root).unwrap();
+    off.results.require_current_tree = false;
+    fs::write(root.join("src/cart.ts"), "export const total = 0;\n").unwrap();
+    assert!(gate(&off, &only_001(&ex), None).unwrap().passed());
+    let latest = root.join(".exemplar/results/latest.json");
+    let mut m: serde_json::Value = serde_json::from_str(&fs::read_to_string(&latest).unwrap()).unwrap();
+    m["tree"] = serde_json::Value::Null;
+    fs::write(&latest, m.to_string()).unwrap();
+    assert!(gate(&cfg, &only_001(&ex), None).unwrap().problems.join("\n").contains("recorded no tree fingerprint"));
+
+    // An old manifest (version 1, no tree) says to run again.
+    m["version"] = 1.into();
+    fs::write(&latest, m.to_string()).unwrap();
+    let e = gate(&cfg, &only_001(&ex), None).unwrap_err();
+    assert!(e.contains("version 1 is not supported (expected 2); run the tests again"), "{e}");
+}
+
+#[test]
+fn tree_globs_choose_the_files() {
+    let config = require_run_config().replace("[results]\n", "[results]\ntree = [\"src/**\"]\n");
+    let (root, cfg, ex, h1) = sealed_cart("tree-globs", &config);
+    put_run(&root, "r1", 0, &[("a.jsonl", record(Some("r1"), "SHOP-TOTAL-001", &h1, "passed", 1, Some(1), &[0]))]);
+    fs::write(root.join("notes.txt"), "outside the globs").unwrap();
+    assert!(gate(&cfg, &only_001(&ex), None).unwrap().passed());
+    fs::write(root.join("src/cart.ts"), "inside").unwrap();
+    assert!(gate(&cfg, &only_001(&ex), None).unwrap().problems.join("\n").contains(": src/cart.ts;"));
+}
+
+#[test]
+fn the_git_tree_counts_tracked_modified_and_untracked_files() {
+    let root = std::env::temp_dir().join(format!("exemplar-tree-git-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&root);
+    fs::create_dir_all(root.join("src")).unwrap();
+    let git = |args: &[&str]| {
+        std::process::Command::new("git")
+            .arg("-C")
+            .arg(&root)
+            .args(["-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false"])
+            .args(args)
+            .output()
+            .is_ok_and(|o| o.status.success())
+    };
+    if !git(&["init", "-q"]) {
+        eprintln!("git not available; skipped");
+        return;
+    }
+    fs::write(root.join("exemplar.toml"), "").unwrap();
+    fs::write(root.join(".gitignore"), "build/\n.exemplar/\n").unwrap();
+    fs::write(root.join("src/a.rs"), "a").unwrap();
+    assert!(git(&["add", "."]) && git(&["commit", "-q", "-m", "init"]));
+    let cfg = Config::load(&root).unwrap();
+    let scan = || exemplar_core::tree::scan(&cfg).unwrap();
+    let t0 = scan();
+    assert_eq!(t0.source, "git");
+    assert_eq!(t0.files.keys().collect::<Vec<_>>(), [".gitignore", "exemplar.toml", "src/a.rs"]);
+
+    // Ignored files and the results directory do not count.
+    fs::create_dir_all(root.join("build")).unwrap();
+    fs::write(root.join("build/out"), "x").unwrap();
+    fs::create_dir_all(root.join(".exemplar/results")).unwrap();
+    fs::write(root.join(".exemplar/results/r.jsonl"), "x").unwrap();
+    fs::write(root.join("exemplar.seals.json"), "{}").unwrap();
+    assert_eq!(scan().fingerprint(), t0.fingerprint());
+
+    // A modified tracked file, an untracked one, a deleted one.
+    fs::write(root.join("src/a.rs"), "b").unwrap();
+    assert_eq!(t0.changed(&scan()), ["src/a.rs"]);
+    fs::write(root.join("src/a.rs"), "a").unwrap();
+    assert_eq!(scan().fingerprint(), t0.fingerprint());
+    fs::write(root.join("src/new.rs"), "n").unwrap();
+    assert_eq!(t0.changed(&scan()), ["src/new.rs"]);
+    fs::remove_file(root.join("src/new.rs")).unwrap();
+    fs::remove_file(root.join("src/a.rs")).unwrap();
+    assert_eq!(t0.changed(&scan()), ["src/a.rs"]);
+
+    // The same content has the same id, committed or not: run, commit, gate passes.
+    fs::write(root.join("src/a.rs"), "c").unwrap();
+    let dirty = scan();
+    assert!(git(&["commit", "-q", "-am", "c"]));
+    assert_eq!(scan().fingerprint(), dirty.fingerprint());
+    let _ = fs::remove_dir_all(&root);
+}
+
+#[test]
+fn disagreeing_records_for_one_case_fail_it() {
+    // A second test binary reports the same case and file as passed (say, a forged one): every record counts.
+    let (root, cfg, ex, h1) = sealed_cart("disagree", &require_run_config());
+    let failed = record(Some("r1"), "SHOP-TOTAL-001", &h1, "failed", 1, Some(1), &[0]);
+    let passed = record(Some("r1"), "SHOP-TOTAL-001", &h1, "passed", 2, Some(1), &[0]);
+    put_run(&root, "r1", 0, &[("a--1.jsonl", failed), ("a--2.jsonl", passed)]);
+    let (st, d) = detail(&cfg, &ex, "SHOP-TOTAL-001");
+    assert_eq!(st, Status::Failing);
+    assert!(d.starts_with("THEN boom (1 other record(s) for this case in src/cart.test.ts did not fail"), "{d}");
+}
+
+#[test]
+fn an_empty_results_file_is_reported() {
+    let (root, cfg, ex, h1) = sealed_cart("empty-jsonl", &require_run_config());
+    put_run(&root, "r1", 0, &[("a.jsonl", String::new()), ("b.jsonl", record(Some("r1"), "SHOP-TOTAL-001", &h1, "passed", 1, Some(1), &[0]))]);
+    let report = gate(&cfg, &only_001(&ex), None).unwrap();
+    assert!(!report.passed());
+    assert!(report.problems.iter().any(|p| p.contains("runs/r1/a.jsonl: no records (empty, or cut off")), "{:?}", report.problems);
+    // Without require_run it is a warning.
+    let (root, cfg, ex, h1) = sealed_cart("empty-jsonl-loose", SDK_CONFIG);
+    put_loose(&root, "a.jsonl", "\n".into());
+    put_loose(&root, "b.jsonl", record(None, "SHOP-TOTAL-001", &h1, "passed", 1, Some(1), &[0]));
+    let report = gate(&cfg, &only_001(&ex), None).unwrap();
+    assert!(report.passed(), "{:?}", report.problems);
+    assert!(report.warnings.iter().any(|w| w.message.contains(".exemplar/results/a.jsonl: no records")), "{:?}", report.warnings);
 }

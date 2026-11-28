@@ -85,3 +85,48 @@ fn run_gives_each_run_a_fresh_directory_and_records_the_latest() {
     assert_eq!(fs::read_dir(root.join(".exemplar/results/runs")).unwrap().count(), 5);
     assert!(!root.join(".exemplar/results/runs").join(&id).exists());
 }
+
+#[test]
+fn gate_checks_the_latest_runs_exit_code_and_tree() {
+    let root = std::env::temp_dir().join(format!("exemplar-cli-runtree-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&root);
+    fs::create_dir_all(&root).unwrap();
+    fs::write(root.join("exemplar.toml"), "").unwrap();
+    fs::write(root.join("lib.txt"), "good").unwrap();
+    let exemplar = |args: &[&str]| {
+        let out = Command::new(env!("CARGO_BIN_EXE_exemplar"))
+            .arg("--root")
+            .arg(&root)
+            .args(args)
+            .env_remove("EXEMPLAR_RESULTS_DIR")
+            .env_remove("EXEMPLAR_RUN_ID")
+            .output()
+            .unwrap();
+        format!("{}{}", String::from_utf8_lossy(&out.stdout), String::from_utf8_lossy(&out.stderr))
+    };
+    // (The gate fails here anyway, with no specs: these are its run checks.)
+    exemplar(&["run", "--", "sh", "-c", "exit 101"]);
+    let out = exemplar(&["gate"]);
+    assert!(out.contains("exited with code 101"), "{out}");
+
+    exemplar(&["run", "--", "true"]);
+    let latest: serde_json::Value = serde_json::from_str(&fs::read_to_string(root.join(".exemplar/results/latest.json")).unwrap()).unwrap();
+    assert_eq!(latest["version"], 2);
+    assert_eq!(latest["tree"]["source"], "files");
+    assert_eq!(latest["tree"]["files"], 2);
+    assert_eq!(latest["tree"]["sha256"].as_str().unwrap().len(), 64);
+    let run_dir = root.join(".exemplar/results").join(latest["dir"].as_str().unwrap());
+    assert!(run_dir.join("tree.json").is_file());
+    let out = exemplar(&["gate"]);
+    assert!(!out.contains("exited with code") && !out.contains("tree changed"), "{out}");
+
+    // Change the implementation after the run, and gate without running again.
+    fs::write(root.join("lib.txt"), "buggy").unwrap();
+    let out = exemplar(&["gate"]);
+    assert!(out.contains("the tree changed since the latest run") && out.contains(": lib.txt;"), "{out}");
+
+    // A command that changes the tree while it runs is warned about.
+    let lib = root.join("lib.txt");
+    let out = exemplar(&["run", "--", "sh", "-c", &format!("echo x > '{}'", lib.display())]);
+    assert!(out.contains("1 file(s) changed while the tests ran (lib.txt)"), "{out}");
+}

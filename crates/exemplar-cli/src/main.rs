@@ -267,6 +267,14 @@ fn run_command(cfg: &Config, command: &[String]) -> Result<ExitCode, String> {
     }
     std::fs::create_dir_all(&run_dir).map_err(|e| format!("{}: {e}", run_dir.display()))?;
     let run_dir = run_dir.canonicalize().map_err(|e| format!("{}: {e}", run_dir.display()))?;
+    // The tree as the tests will see it; the gate compares it with the tree it checks.
+    let tree = match exemplar_core::tree::scan(cfg) {
+        Ok(t) => Some(t),
+        Err(e) => {
+            eprintln!("exemplar run: could not fingerprint the tree ({e}); the gate will not accept this run");
+            None
+        }
+    };
     let started = results::now_ms();
     let status = std::process::Command::new(&command[0])
         .args(&command[1..])
@@ -275,14 +283,29 @@ fn run_command(cfg: &Config, command: &[String]) -> Result<ExitCode, String> {
         .status()
         .map_err(|e| format!("could not run `{}`: {e}", command[0]))?;
     let manifest = results::RunManifest {
-        version: results::VERSION,
+        version: results::RUN_VERSION,
         run: id.clone(),
         dir: run_rel,
         command: command.to_vec(),
         started,
         finished: results::now_ms(),
         exit_code: status.code(),
+        tree: tree.as_ref().map(|t| t.fingerprint()),
     };
+    // Saved after the command, so the SDKs see an empty directory.
+    if let Some(t) = &tree {
+        exemplar_core::tree::save(&run_dir, t)?;
+    }
+    if let (Some(before), Ok(after)) = (&tree, exemplar_core::tree::scan(cfg)) {
+        let changed = before.changed(&after);
+        if !changed.is_empty() {
+            eprintln!(
+                "exemplar run {id}: warn: {} file(s) changed while the tests ran ({}); the gate will not accept this run",
+                changed.len(),
+                changed.iter().take(5).cloned().collect::<Vec<_>>().join(", ")
+            );
+        }
+    }
     let json = serde_json::to_string_pretty(&manifest).unwrap() + "\n";
     let latest = dir.join(results::LATEST);
     results::write_atomic(&latest, &json).map_err(|e| format!("{}: {e}", latest.display()))?;
