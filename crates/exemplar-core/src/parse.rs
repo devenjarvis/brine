@@ -62,7 +62,7 @@ fn prefix_re() -> &'static Regex {
 /// An example ID tag (without `@`): `PICK-SEAT-001`.
 pub fn id_re() -> &'static Regex {
     static R: OnceLock<Regex> = OnceLock::new();
-    R.get_or_init(|| Regex::new(r"^[A-Z][A-Z0-9]*(?:-[A-Z0-9]+)*-\d{3}$").unwrap())
+    R.get_or_init(|| Regex::new(r"^[A-Z][A-Z0-9]*(?:-[A-Z0-9]+)*-\d{3,}$").unwrap())
 }
 
 fn layer_re() -> &'static Regex {
