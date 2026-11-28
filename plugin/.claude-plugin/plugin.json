@@ -1,0 +1,12 @@
+{
+  "name": "brine",
+  "version": "0.1.0",
+  "description": "Change behavior spec first: write the Brine spec with the person, a tester agent writes and seals tests from the spec alone, a coder agent makes the gate pass, one PR.",
+  "author": {
+    "name": "Deven Jarvis"
+  },
+  "homepage": "https://github.com/devenjarvis/brine",
+  "repository": "https://github.com/devenjarvis/brine",
+  "license": "MIT OR Apache-2.0",
+  "keywords": ["specs", "gherkin", "bdd", "testing", "agents"]
+}

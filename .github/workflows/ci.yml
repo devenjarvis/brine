@@ -206,3 +206,15 @@ jobs:
           node-version: 22
       - run: npm ci && npm run check
         working-directory: conformance/gherkin
+
+  # The Claude Code plugin (plugin/) and its marketplace (.claude-plugin/).
+  plugin:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npx -y @anthropic-ai/claude-code plugin validate . && npx -y @anthropic-ai/claude-code plugin validate plugin

@@ -1,0 +1,17 @@
+{
+  "name": "brine",
+  "owner": {
+    "name": "Deven Jarvis"
+  },
+  "metadata": {
+    "description": "The Brine plugin for Claude Code: spec-first behavior changes with a tester and a coder agent."
+  },
+  "plugins": [
+    {
+      "name": "brine",
+      "source": "./plugin",
+      "description": "Change behavior spec first: write the Brine spec with the person, a tester agent writes and seals tests from the spec alone, a coder agent makes the gate pass, one PR.",
+      "category": "development"
+    }
+  ]
+}

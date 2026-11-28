@@ -1,0 +1,70 @@
+---
+name: setup
+description: Set up a repo for Brine behavior specs, or check an existing setup. Use when asked to set up or adopt Brine, when brine.toml is missing, or when the spec or tester skill finds no Brine notes in CLAUDE.md.
+---
+
+# Set up Brine in a repo
+
+The other Brine skills and agents are generic. What is specific to a repo
+(how its spec tests run, where each layer's tests live, what the tester may
+read) lives in a short **Brine notes** section of the repo's `CLAUDE.md`,
+because `brine.toml` refuses keys it doesn't know. Subagents read `CLAUDE.md`
+too, so the tester and coder get the notes without being told.
+
+Work through these in order, skipping what is already in place. Read the repo
+first (package.json scripts, test configs, CI workflows, existing test helpers)
+and ask the person only what the repo doesn't settle, one question at a time
+with your recommendation first.
+
+## 1. The CLI
+
+`brine --version`. If it's missing: `cargo install --git https://github.com/devenjarvis/brine brine-cli`
+(or `--path crates/brine-cli` from a checkout). Say which version you used.
+
+## 2. `brine.toml`
+
+If it's missing, write one: `specs`, one `[[layer]]` per place tests live
+(narrowest globs first), and `[results]`. Start strict (every `require_*`
+on, see the Brine README's "Configuration"): a new repo has no old tests to
+excuse. Then `brine lint`.
+
+## 3. The SDK and scripts
+
+- TypeScript: add `@brine/vitest` as a dev dependency.
+- Rust: add `brine-test` as a dev-dependency.
+- Add scripts for the commands the notes will name: generate (`brine gen ts`
+  or `brine gen rust`), run the spec tests through `brine run`
+  (`brine run -- npx vitest run`, or `brine run -- cargo test`), lint and gate.
+- Generated modules (`*.gen.ts`, `*.gen.rs`) are committed and excluded from
+  linters and formatters.
+
+## 4. Brine notes in `CLAUDE.md`
+
+Add the section from `brine-notes.md` (next to this file), filled in for this
+repo. Every line must be true of the repo today: run each command once.
+
+## 5. CI (offer, don't assume)
+
+The gate only means something in CI if a PR can't change its own judge: build
+`brine` and take `brine.seals.json`, `brine.toml` and CODEOWNERS from the
+**base** branch, run the PR's tests through that binary, and gate on a fresh
+runner. The Brine repo's own `.github/workflows/ci.yml` is the reference.
+Offer to add it; it also needs CODEOWNERS on the manifest and branch
+protection requiring the gate.
+
+## 6. The plugin for the team
+
+So everyone who opens the repo gets these skills, offer to add to the repo's
+`.claude/settings.json`:
+
+```json
+{
+  "extraKnownMarketplaces": {
+    "brine": { "source": { "source": "github", "repo": "devenjarvis/brine" } }
+  },
+  "enabledPlugins": { "brine@brine": true }
+}
+```
+
+Finish with what you set up, the commands you ran and their output, and
+anything left for the person (secrets, branch protection).
