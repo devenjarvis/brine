@@ -43,11 +43,6 @@ fn placeholder_re() -> &'static Regex {
     R.get_or_init(|| Regex::new(r"<([a-z][a-z0-9_]*)>").unwrap())
 }
 
-fn id_re() -> &'static Regex {
-    static R: OnceLock<Regex> = OnceLock::new();
-    R.get_or_init(|| Regex::new(r"^[A-Z][A-Z0-9]*(?:-[A-Z0-9]+)*-\d{3}$").unwrap())
-}
-
 fn unquoted(text: &str) -> String {
     let mut out = String::new();
     let mut in_q = false;
@@ -58,17 +53,33 @@ fn unquoted(text: &str) -> String {
             out.push(ch);
         }
     }
-    out.to_lowercase()
+    out
+}
+
+/// Hedge matching is case-insensitive except for the month: a capitalised `May`
+/// is the month, not the hedge, when it sits next to a day number (`May 5`,
+/// `5 May`) or follows `in` / `on` (`in May`). A lowercase `may`, and a
+/// sentence-initial `May the ...`, are still hedges.
+fn is_month_may(words: &[&str], i: usize) -> bool {
+    if words[i] != "May" {
+        return false;
+    }
+    let is_day = |w: &&str| !w.is_empty() && w.len() <= 2 && w.chars().all(|c| c.is_ascii_digit());
+    let prev = i.checked_sub(1).map(|j| words[j]);
+    words.get(i + 1).is_some_and(is_day)
+        || prev.as_ref().is_some_and(is_day)
+        || matches!(prev, Some("in" | "on"))
 }
 
 fn hedge_in(text: &str) -> Option<&'static str> {
-    let t = unquoted(text);
-    let words: Vec<&str> = t.split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty()).collect();
+    let raw = unquoted(text);
+    let t = raw.to_lowercase();
+    let words: Vec<&str> = raw.split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty()).collect();
     HEDGES.iter().copied().find(|h| {
         if h.contains(' ') {
             t.contains(h)
         } else {
-            words.contains(h)
+            words.iter().enumerate().any(|(i, w)| w.to_lowercase() == *h && !(*h == "may" && is_month_may(&words, i)))
         }
     })
 }
@@ -76,6 +87,7 @@ fn hedge_in(text: &str) -> Option<&'static str> {
 pub fn lint(specs: &[Spec], known_layers: &[String]) -> Vec<Finding> {
     let mut out = vec![];
     let mut seen_ids: HashMap<String, (String, usize)> = HashMap::new();
+    let mut seen_prefixes: HashMap<String, String> = HashMap::new();
 
     for spec in specs {
         let path = spec.path.clone();
@@ -83,6 +95,18 @@ pub fn lint(specs: &[Spec], known_layers: &[String]) -> Vec<Finding> {
         let mut push = |code, severity, line, message: String| {
             out.push(Finding { code, severity, path: path.clone(), line, message })
         };
+
+        match seen_prefixes.get(&f.prefix) {
+            Some(other) => push(
+                "E013",
+                Severity::Error,
+                1,
+                format!("prefix {} is also used by {other}; each feature needs its own prefix", f.prefix),
+            ),
+            None => {
+                seen_prefixes.insert(f.prefix.clone(), path.clone());
+            }
+        }
 
         let mut rule_ids = BTreeSet::new();
         for rule in &f.rules {
@@ -111,7 +135,7 @@ pub fn lint(specs: &[Spec], known_layers: &[String]) -> Vec<Finding> {
                 match &ex.id {
                     None => push("E002", Severity::Error, ex.line, format!("{label} has no ID tag; run `exemplar fmt`")),
                     Some(id) => {
-                        if !id_re().is_match(id) {
+                        if !crate::parse::id_re().is_match(id) {
                             push("E011", Severity::Error, ex.line, format!("ID {id} must look like {}-NAME-001", f.prefix));
                         } else if !id.starts_with(&format!("{}-", f.prefix)) {
                             push("E011", Severity::Error, ex.line, format!("ID {id} must start with {}-", f.prefix));
@@ -233,6 +257,32 @@ mod tests {
     fn hedging_outside_quotes_only() {
         assert_eq!(codes(&OK.replace("is pending", "should be pending")), vec!["E004"]);
         assert!(codes(&OK.replace("is pending", "shows \"may be short\"")).is_empty());
+    }
+
+    #[test]
+    fn may_the_month_is_not_a_hedge() {
+        for ok in ["dated May 5", "dated 5 May", "due in May", "due on May", "dated May 05"] {
+            assert!(codes(&OK.replace("is pending", ok)).is_empty(), "{ok}");
+        }
+        for bad in ["may be pending", "is pending. May the booking close", "May the booking close", "May is pending"] {
+            assert_eq!(codes(&OK.replace("is pending", bad)), vec!["E004"], "{bad}");
+        }
+    }
+
+    #[test]
+    fn long_ids_are_accepted() {
+        assert!(codes(&OK.replace("PICK-SEAT-001", "PICK-1000")).is_empty());
+    }
+
+    #[test]
+    fn duplicate_prefix_across_files() {
+        let a = parse("a.feature", OK).unwrap();
+        let b = parse("b.feature", &OK.replace("SEAT-001", "SEAT-002")).unwrap();
+        let found = lint(&[a, b], &["api".into()]);
+        assert_eq!(found.len(), 1);
+        assert_eq!(found[0].code, "E013");
+        assert_eq!(found[0].path, "b.feature");
+        assert!(found[0].message.contains("a.feature"), "{}", found[0].message);
     }
 
     #[test]

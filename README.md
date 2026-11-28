@@ -56,7 +56,7 @@ tooling all read them. Exemplar reads the same files strictly:
   `2026-03-02` dates, `15:30` times, numbers.
 - Strict: lint rejects hedging words outside quotes (`should`, `may`, `TBD`,
   `correctly`...), examples without a `Then`, placeholders without a column,
-  unknown layers, and rules nobody checks.
+  unknown layers, rules nobody checks, and two features sharing a `Prefix:`.
 
 Each example has a 4-character hash over its own text and its rule's text,
 including the rule's `Always:` and `Not:` lines. A test pins the hash it was

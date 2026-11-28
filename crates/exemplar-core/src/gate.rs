@@ -126,7 +126,7 @@ fn resolve_file(cfg: &Config, candidates: &[String], file: &str, base: Option<&s
 }
 
 pub fn gate(cfg: &Config, examples: &[Resolved]) -> Result<GateReport, String> {
-    let name_re = Regex::new(r"\b([A-Z][A-Z0-9]*(?:-[A-Z0-9]+)*-\d{3})([a-z]*)@([0-9a-f]{4})\b").unwrap();
+    let name_re = Regex::new(r"\b([A-Z][A-Z0-9]*(?:-[A-Z0-9]+)*-\d{3,})([a-z]*)@([0-9a-f]{4})\b").unwrap();
     let candidates: Vec<String> = cfg
         .find(&cfg.layers.iter().flat_map(|l| l.tests.clone()).collect::<Vec<_>>())
         .iter()

@@ -18,7 +18,7 @@ pub struct FmtResult {
 pub fn format(path: &str, source: &str) -> Result<FmtResult, ParseError> {
     let spec = parse(path, source)?;
     let f = &spec.feature;
-    let trailing = Regex::new(r"-(\d{3})$").unwrap();
+    let trailing = Regex::new(r"-(\d{3,})$").unwrap();
     let mut next = f
         .rules
         .iter()
@@ -101,5 +101,17 @@ mod tests {
         assert!(r.output.contains("        | row | n   |\n        | a   | 100 |"));
         // Idempotent.
         assert_eq!(format("t", &r.output).unwrap().output, r.output);
+    }
+
+    #[test]
+    fn ids_past_999_still_parse() {
+        let src = "Feature: P\n  Prefix: PICK\n\n  Rule: R1 X\n    @PICK-999 @api\n    Example: A\n      Given a\n      Then b\n\n    @api\n    Example: B\n      Given a\n      Then b\n";
+        let r = format("t", src).unwrap();
+        assert_eq!(r.assigned[0].1, "PICK-1000");
+        let again = parse("t", &r.output).unwrap();
+        assert_eq!(again.feature.rules[0].examples[1].id.as_deref(), Some("PICK-1000"));
+        // The next one continues from 1000, not from its last three digits.
+        let more = format!("{}\n    @api\n    Example: C\n      Given a\n      Then b\n", r.output.trim_end());
+        assert_eq!(format("t", &more).unwrap().assigned[0].1, "PICK-1001");
     }
 }

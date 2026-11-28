@@ -30,7 +30,7 @@ fn method(keyword: &str) -> &'static str {
     }
 }
 
-pub fn scaffold(r: &Resolved, out_path: &str, with_imports: bool) -> String {
+pub fn scaffold(r: &Resolved, out_path: &str, with_imports: bool) -> Result<String, String> {
     let name = const_name(&r.id);
     let mut s = String::new();
     if with_imports {
@@ -38,7 +38,10 @@ pub fn scaffold(r: &Resolved, out_path: &str, with_imports: bool) -> String {
         s.push_str(&format!("import {{ {name} }} from '{}';\n\n", relative_import(out_path, &module_path(&r.spec_path))));
     }
     let steps = match &r.rows {
-        Some(rows) => &rows[0].steps,
+        Some(rows) => match rows.first() {
+            Some(row) => &row.steps,
+            None => return Err(format!("{} is a Scenario Outline whose table has no rows; add a row first", r.id)),
+        },
         None => &r.steps,
     };
     let template: Vec<&str> = r.steps.iter().map(|x| x.text.as_str()).collect();
@@ -63,7 +66,7 @@ pub fn scaffold(r: &Resolved, out_path: &str, with_imports: bool) -> String {
         s.push_str("\tvoid row; // row.id, row.values: the row's typed cells\n");
     }
     s.push_str("});\n");
-    s
+    Ok(s)
 }
 
 #[cfg(test)]
@@ -77,5 +80,23 @@ mod tests {
             "../../../../specs/pickups/booking.gen"
         );
         assert_eq!(relative_import("specs/x.test.ts", "specs/booking.gen.ts"), "./booking.gen");
+    }
+
+    #[test]
+    fn empty_outline_table_is_an_error_not_a_panic() {
+        let r = Resolved {
+            id: "PICK-A-001".into(),
+            hash: "0000".into(),
+            feature: "P".into(),
+            spec_path: "specs/p.feature".into(),
+            rule_id: "R1".into(),
+            rule_text: "X".into(),
+            title: "T".into(),
+            layers: vec!["api".into()],
+            steps: vec![],
+            rows: Some(vec![]),
+        };
+        let err = scaffold(&r, "x.test.ts", true).unwrap_err();
+        assert!(err.contains("PICK-A-001") && err.contains("no rows"), "{err}");
     }
 }

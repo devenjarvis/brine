@@ -180,7 +180,7 @@ fn run(cli: Cli) -> Result<ExitCode, String> {
             let r = all.iter().find(|r| r.id == id).ok_or_else(|| format!("no example {id}"))?;
             let path = cfg.root.join(&out);
             let exists = path.exists();
-            let code = scaffold::scaffold(r, &out, !exists || !write);
+            let code = scaffold::scaffold(r, &out, !exists || !write)?;
             if write {
                 let mut content = std::fs::read_to_string(&path).unwrap_or_default();
                 if !content.is_empty() && !content.ends_with("\n\n") {

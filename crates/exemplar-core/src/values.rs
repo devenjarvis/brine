@@ -6,6 +6,10 @@
 //! - `2026-03-02`      -> date string
 //! - `15:30`           -> time string
 //! - `-1`, `24`, `2.5` -> number
+//!
+//! Thousands separators are accepted when well-formed (`$1,000`, `1,234.50`):
+//! groups of exactly three digits. A `-` directly after a letter or digit is a
+//! hyphen or range (`10-12`, `60-minute`), not a minus sign.
 
 use regex::Regex;
 use serde::Serialize;
@@ -44,10 +48,10 @@ fn value_re() -> &'static Regex {
         Regex::new(
             r#"(?x)
             "(?P<q>[^"]*)"
-          | (?P<m>-?\$-?\d+(?:\.\d{1,2})?)
+          | (?P<m>-?\$-?(?:\d{1,3}(?:,\d{3})+\b|\d+)(?:\.\d{1,2})?)
           | (?P<d>\b\d{4}-\d{2}-\d{2}\b)
           | (?P<t>\b\d{1,2}:\d{2}\b)
-          | (?P<n>-?\b\d+(?:\.\d+)?\b)
+          | (?P<n>-?\b(?:\d{1,3}(?:,\d{3})+\b|\d+)(?:\.\d+)?\b)
         "#,
         )
         .unwrap()
@@ -72,16 +76,26 @@ pub fn extract(text: &str) -> Vec<Value> {
     value_re()
         .captures_iter(text)
         .map(|c| {
+            // A `-` glued to a preceding word character is a hyphen, not a sign.
+            let hyphen = |start: usize| {
+                text[..start].chars().next_back().is_some_and(|p| p.is_alphanumeric() || p == '_')
+            };
+            let unsigned = |g: regex::Match| -> String {
+                match g.as_str().strip_prefix('-') {
+                    Some(rest) if hyphen(g.start()) => rest.to_string(),
+                    _ => g.as_str().to_string(),
+                }
+            };
             if let Some(q) = c.name("q") {
                 Value::String(q.as_str().to_string())
             } else if let Some(m) = c.name("m") {
-                Value::Money(money_cents(m.as_str()))
+                Value::Money(money_cents(&unsigned(m)))
             } else if let Some(d) = c.name("d") {
                 Value::Date(d.as_str().to_string())
             } else if let Some(t) = c.name("t") {
                 Value::Time(t.as_str().to_string())
             } else {
-                Value::Number(c.name("n").unwrap().as_str().parse().unwrap_or(0.0))
+                Value::Number(unsigned(c.name("n").unwrap()).replace(',', "").parse().unwrap_or(0.0))
             }
         })
         .collect()
@@ -123,6 +137,28 @@ mod tests {
     fn money_forms() {
         assert_eq!(extract("$6"), vec![Value::Money(600)]);
         assert_eq!(extract("-$1.5"), vec![Value::Money(-150)]);
+    }
+
+    #[test]
+    fn hyphen_is_not_a_minus() {
+        assert_eq!(extract("10-12 items"), vec![Value::Number(10.0), Value::Number(12.0)]);
+        assert_eq!(extract("a 60-minute slot"), vec![Value::Number(60.0)]);
+        assert_eq!(extract("has -1"), vec![Value::Number(-1.0)]);
+        assert_eq!(extract("-1 Samoas"), vec![Value::Number(-1.0)]);
+        assert_eq!(extract("from $5-$8"), vec![Value::Money(500), Value::Money(800)]);
+    }
+
+    #[test]
+    fn thousands_separators() {
+        assert_eq!(extract("$1,000"), vec![Value::Money(100000)]);
+        assert_eq!(extract("$1,234.50"), vec![Value::Money(123450)]);
+        assert_eq!(extract("1,000 boxes"), vec![Value::Number(1000.0)]);
+        assert_eq!(extract("-1,000 boxes"), vec![Value::Number(-1000.0)]);
+        assert_eq!(extract("1,234,567"), vec![Value::Number(1234567.0)]);
+        // Malformed grouping and lists stay separate values.
+        assert_eq!(extract("1, 2"), vec![Value::Number(1.0), Value::Number(2.0)]);
+        assert_eq!(extract("1,23"), vec![Value::Number(1.0), Value::Number(23.0)]);
+        assert_eq!(extract("09:00, 10:00"), vec![Value::Time("09:00".into()), Value::Time("10:00".into())]);
     }
 
     #[test]
