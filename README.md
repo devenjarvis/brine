@@ -72,18 +72,67 @@ rule marks its tests stale.
 | `exemplar checklist [ID-prefix]` | The tester's grounding: rules first, then examples. |
 | `exemplar show [ID-prefix] [--rules]` | Examples with hashes, or just the rules. |
 | `exemplar scaffold <ID> --out <file> [--write]` | A test skeleton using the SDK. |
-| `exemplar seal <files>` | Seals finished test files; later edits show as `modified`. |
-| `exemplar gate [--report out.json]` | Every example passes at every layer it names. |
+| `exemplar seal <files> [--allow-green]` | Records finished test files in `exemplar.seals.json`, with proof each case failed first. Later edits show as `modified`. |
+| `exemplar gate [--report out.json] [--seals path]` | Every example passes at every layer it names. |
 
 `exemplar gate` reads JUnit XML (any runner can write it) and reports each
-case as `pass`, `missing`, `failing`, `skipped`, `stale`, `modified` or
-`unsealed`.
+case as:
+
+- `pass`: a current, sealed test passed.
+- `missing`: no test for this case at this layer.
+- `failing`: the test failed.
+- `skipped`: the test was skipped.
+- `stale`: the test's `@hash` is not the spec's (the spec changed; regenerate).
+- `modified`: a test file's digest differs from the seal manifest.
+- `unsealed`: a test file is not in the manifest (when `require_seal`).
+- `unproven`: no failing run was recorded when the test was sealed (when `require_red`).
+
+## Seals and the red run
+
+`exemplar seal <files>` does not touch the test files. It writes one manifest,
+`exemplar.seals.json` at the project root:
+
+```json
+{
+  "version": 1,
+  "files": {
+    "src/cart.test.ts": {
+      "sha256": "<hex SHA-256 of the file with whitespace removed>",
+      "red": ["SHOP-TOTAL-001@ab12"],
+      "green": []
+    }
+  }
+}
+```
+
+Keys are sorted and the file ends in a newline, so diffs are stable. The digest
+ignores whitespace (format before sealing); no line of a test file is excluded.
+
+The tester seals after a red run: write the tests, run them with no
+implementation (they must fail), then `exemplar seal`. Seal reads the JUnit
+results from `[results]`; every case in a sealed file that failed is recorded in
+`red` as `<case>@<hash>`. A case that passed, was skipped or has no result makes
+seal refuse that file (a test that passes before the implementation exists proves
+nothing), unless `--allow-green` is given; those cases go in `green`, visible in
+the manifest diff (use it for an example that describes behaviour that already
+exists). With no JUnit results at all, seal errors; `--allow-green` then records
+nothing as red.
+
+Protect the manifest separately from the test files: put `exemplar.seals.json`
+under CODEOWNERS or branch protection owned by whoever plays the tester, so the
+coder cannot change tests and re-seal them. In CI, check out the manifest from a
+trusted ref (the base branch) and run `exemplar gate --seals path/to/that/copy`.
+
+With `require_red = true`, a case that would pass but whose `<case>@<hash>` is in
+neither `red` nor `green` is `unproven`. The hash is part of the proof, so editing
+the spec invalidates it: regenerate, run red, seal again.
 
 ## Configuration (`exemplar.toml`)
 
 ```toml
 specs = ["specs/**/*.feature"]
 require_seal = true
+require_red = true   # a passing case needs a failing run recorded at seal time
 
 [[layer]]            # first match wins: narrower globs first
 name = "ui"
