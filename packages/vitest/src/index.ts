@@ -289,6 +289,34 @@ export function caseRecord(
 
 const written = new Map<string, number>();
 
+// The few Node APIs the results writer uses, typed here rather than through @types/node, so the
+// SDK type-checks in projects whose tests compile without Node's types (a Cloudflare Worker's
+// tsconfig, say). Loaded only when results are being written.
+interface NodeFs {
+	existsSync(path: string): boolean;
+	mkdirSync(path: string, options: { recursive: true }): unknown;
+	writeFileSync(path: string, data: string): void;
+	linkSync(existing: string, link: string): void;
+	unlinkSync(path: string): void;
+	renameSync(from: string, to: string): void;
+}
+interface NodePath {
+	readonly sep: string;
+	dirname(path: string): string;
+	join(...parts: string[]): string;
+	isAbsolute(path: string): boolean;
+	relative(from: string, to: string): string;
+	resolve(...parts: string[]): string;
+}
+interface NodeProcess {
+	readonly env: { readonly [name: string]: string | undefined };
+	readonly pid: number;
+	cwd(): string;
+}
+const nodeProcess = (globalThis as { process?: NodeProcess }).process;
+/** `import(id)` of a Node built-in, without needing its type declarations. */
+const nodeBuiltin = <T>(id: string): Promise<T> => import(/* @vite-ignore */ id) as Promise<T>;
+
 /** Write the case's record when `EXEMPLAR_RESULTS_DIR` is set (Node only; loaded lazily). */
 async function report(
 	example: ExampleSpec,
@@ -297,12 +325,12 @@ async function report(
 	facts: StepFacts[],
 	error: unknown
 ): Promise<void> {
-	const env = globalThis.process?.env;
+	const env = nodeProcess?.env;
 	const dirSetting = env?.EXEMPLAR_RESULTS_DIR;
-	if (!dirSetting) return;
-	const fs = await import('node:fs');
-	const path = await import('node:path');
-	let root = process.cwd();
+	if (!nodeProcess || !env || !dirSetting) return;
+	const fs = await nodeBuiltin<NodeFs>('node:fs');
+	const path = await nodeBuiltin<NodePath>('node:path');
+	let root = nodeProcess.cwd();
 	for (let d = root; ; d = path.dirname(d)) {
 		if (fs.existsSync(path.join(d, 'exemplar.toml'))) {
 			root = d;
@@ -314,11 +342,11 @@ async function report(
 	const file = (path.isAbsolute(testPath) ? path.relative(root, testPath) : testPath).split(path.sep).join('/');
 	const record = caseRecord(example, pinned, row, file, facts, error, env.EXEMPLAR_RUN_ID || null);
 	const dir = path.resolve(root, dirSetting);
-	const { threadId } = await import('node:worker_threads');
+	const { threadId } = await nodeBuiltin<{ threadId: number }>('node:worker_threads');
 	// One file per case, never replacing another record: the process and worker thread keep
 	// workers (and other test processes) apart, and a second test claiming the same case in the
 	// same file gets `~2`.
-	let stem = `${file}--${record.case}`.replace(/[^A-Za-z0-9-]/g, '_') + `--${process.pid}-${threadId}`;
+	let stem = `${file}--${record.case}`.replace(/[^A-Za-z0-9-]/g, '_') + `--${nodeProcess.pid}-${threadId}`;
 	const n = (written.get(stem) ?? 0) + 1;
 	written.set(stem, n);
 	if (n > 1) stem += `~${n}`;

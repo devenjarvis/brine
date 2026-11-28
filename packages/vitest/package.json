@@ -14,7 +14,7 @@
 	],
 	"scripts": {
 		"test": "vitest run",
-		"check": "tsc --noEmit"
+		"check": "tsc --noEmit && tsc --noEmit -p tsconfig.no-node.json"
 	},
 	"peerDependencies": {
 		"vitest": ">=3"
