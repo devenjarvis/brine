@@ -13,6 +13,7 @@ pub mod lint;
 pub mod model;
 pub mod parse;
 pub mod resolve;
+pub mod results;
 pub mod scaffold;
 pub mod seal;
 pub mod values;

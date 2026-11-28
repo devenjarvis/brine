@@ -3,6 +3,7 @@
 //! ```toml
 //! specs = ["specs/**/*.feature"]
 //! require_seal = true
+//! require_red = false   # true: a case with no failing run recorded at seal time is `unproven`
 //!
 //! # First match wins, so list narrower globs first.
 //! [[layer]]
@@ -29,6 +30,9 @@ pub struct Config {
     pub specs: Vec<String>,
     #[serde(default)]
     pub require_seal: bool,
+    /// A passing case needs a failing run recorded at seal time (else `unproven`).
+    #[serde(default)]
+    pub require_red: bool,
     #[serde(default, rename = "layer")]
     pub layers: Vec<LayerConfig>,
     #[serde(default)]
@@ -62,7 +66,7 @@ fn default_specs() -> Vec<String> {
 
 impl Default for Config {
     fn default() -> Self {
-        Config { specs: default_specs(), require_seal: false, layers: vec![], results: Results::default(), root: PathBuf::from(".") }
+        Config { specs: default_specs(), require_seal: false, require_red: false, layers: vec![], results: Results::default(), root: PathBuf::from(".") }
     }
 }
 

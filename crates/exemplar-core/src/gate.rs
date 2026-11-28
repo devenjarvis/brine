@@ -1,14 +1,19 @@
 //! `exemplar gate`: every approved example has a passing, current, sealed test
 //! at every layer it names.
 //!
-//! Tests are found in JUnit XML (any runner writes it). A test counts for a case
-//! when its name contains `<ID>[row]@<hash>`, e.g. `PICK-LEAD-001a@edbb: ...`.
+//! Tests are found in JUnit XML (any runner writes it; see `results`). A test counts
+//! for a case when its name contains `<ID>[row]@<hash>`, e.g. `PICK-LEAD-001a@edbb: ...`.
 //! Its layer comes from its file, matched against `[[layer]]` globs.
+//!
+//! Seals come from the manifest (`exemplar.seals.json`, see `seal`): a test file whose
+//! digest differs is `modified`; one absent from it is `unsealed` when `require_seal`.
+//! With `require_red`, a passing case whose `<case>@<hash>` has no recorded failing run
+//! (or `--allow-green` waiver) in its file's entry is `unproven`.
 
 use crate::config::Config;
 use crate::resolve::Resolved;
-use crate::seal::{self, SealState};
-use regex::Regex;
+use crate::results::{self, Outcome, TestCase};
+use crate::seal::{self, Manifest, SealState};
 use serde::Serialize;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
@@ -23,6 +28,8 @@ pub enum Status {
     Stale,
     Modified,
     Unsealed,
+    /// No failing run was recorded when the test was sealed.
+    Unproven,
 }
 
 impl Status {
@@ -68,83 +75,12 @@ impl GateReport {
     }
 }
 
-#[derive(Debug, Clone)]
-struct TestCase {
-    name: String,
-    file: String,
-    outcome: Outcome,
-    message: String,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq)]
-enum Outcome {
-    Passed,
-    Failed,
-    Skipped,
-}
-
-fn parse_junit(xml: &str) -> Result<Vec<(String, String, Outcome, String)>, String> {
-    let doc = roxmltree::Document::parse(xml).map_err(|e| e.to_string())?;
-    let mut out = vec![];
-    for tc in doc.descendants().filter(|n| n.has_tag_name("testcase")) {
-        let name = tc.attribute("name").unwrap_or("").to_string();
-        let suite_name = tc.parent().and_then(|p| p.attribute("name")).unwrap_or("");
-        let file = tc.attribute("file").or(tc.attribute("classname")).unwrap_or(suite_name).to_string();
-        let mut outcome = Outcome::Passed;
-        let mut message = String::new();
-        for c in tc.children().filter(|c| c.is_element()) {
-            match c.tag_name().name() {
-                "failure" | "error" => {
-                    outcome = Outcome::Failed;
-                    message = c.attribute("message").map(String::from).unwrap_or_else(|| c.text().unwrap_or("").to_string());
-                }
-                "skipped" => outcome = Outcome::Skipped,
-                _ => {}
-            }
-        }
-        out.push((name, file, outcome, message));
-    }
-    Ok(out)
-}
-
-/// Map a JUnit file name onto a root-relative test file: as-is when it exists,
-/// else the one candidate file whose path ends with it (runners in a
-/// sub-package report paths relative to that package).
-fn resolve_file(cfg: &Config, candidates: &[String], file: &str, base: Option<&str>) -> String {
-    let f = file.trim_start_matches("./").replace('\\', "/");
-    if let Some(b) = base {
-        return format!("{}/{f}", b.trim_end_matches('/'));
-    }
-    if cfg.root.join(&f).is_file() {
-        return f;
-    }
-    let matches: Vec<&String> = candidates.iter().filter(|c| c.ends_with(&format!("/{f}")) || **c == f).collect();
-    if matches.len() == 1 {
-        return matches[0].clone();
-    }
-    f
-}
-
-pub fn gate(cfg: &Config, examples: &[Resolved]) -> Result<GateReport, String> {
-    let name_re = Regex::new(r"\b([A-Z][A-Z0-9]*(?:-[A-Z0-9]+)*-\d{3,})([a-z]*)@([0-9a-f]{4})\b").unwrap();
-    let candidates: Vec<String> = cfg
-        .find(&cfg.layers.iter().flat_map(|l| l.tests.clone()).collect::<Vec<_>>())
-        .iter()
-        .map(|p| cfg.rel(p))
-        .collect();
-
-    let mut tests: Vec<TestCase> = vec![];
-    let junit_files = cfg.find(&cfg.results.junit);
+/// `seals`: the manifest to check against; defaults to `exemplar.seals.json` under the root.
+pub fn gate(cfg: &Config, examples: &[Resolved], seals: Option<&Path>) -> Result<GateReport, String> {
+    let (tests, any_results) = results::load(cfg)?;
     let mut warnings = vec![];
-    if junit_files.is_empty() {
+    if !any_results {
         warnings.push(Warning { message: format!("no JUnit results found for {:?}; run the tests first", cfg.results.junit) });
-    }
-    for jf in &junit_files {
-        let base = cfg.results.base.get(&cfg.rel(jf)).map(String::as_str);
-        let xml = std::fs::read_to_string(jf).map_err(|e| format!("{}: {e}", jf.display()))?;
-        for (name, file, outcome, message) in parse_junit(&xml).map_err(|e| format!("{}: {e}", jf.display()))? {
-            tests.push(TestCase { name, file: resolve_file(cfg, &candidates, &file, base), outcome, message });
-        }
     }
 
     // case -> layer -> tests that claim it
@@ -152,8 +88,7 @@ pub fn gate(cfg: &Config, examples: &[Resolved]) -> Result<GateReport, String> {
     let known_cases: BTreeSet<String> = examples.iter().flat_map(|e| e.cases()).collect();
     let mut files_with_cases: BTreeSet<String> = BTreeSet::new();
     for t in &tests {
-        for c in name_re.captures_iter(&t.name) {
-            let case = format!("{}{}", &c[1], &c[2]);
+        for (case, hash) in results::claims(&t.name) {
             let Some(layer) = cfg.layer_of(&t.file) else {
                 warnings.push(Warning { message: format!("{}: no [[layer]] matches {}", case, t.file) });
                 continue;
@@ -163,14 +98,19 @@ pub fn gate(cfg: &Config, examples: &[Resolved]) -> Result<GateReport, String> {
                 continue;
             }
             files_with_cases.insert(t.file.clone());
-            claims.entry((case, layer)).or_default().push((t, c[3].to_string()));
+            claims.entry((case, layer)).or_default().push((t, hash));
         }
     }
 
-    let mut seals: BTreeMap<String, SealState> = BTreeMap::new();
+    let manifest_path = seals.map(Path::to_path_buf).unwrap_or_else(|| cfg.root.join(seal::MANIFEST_NAME));
+    let manifest = Manifest::load(&manifest_path)?;
+    let mut seal_states: BTreeMap<String, SealState> = BTreeMap::new();
     for f in &files_with_cases {
-        let state = std::fs::read_to_string(cfg.root.join(f)).map(|c| seal::check(&c)).unwrap_or(SealState::Unsealed);
-        seals.insert(f.clone(), state);
+        let state = match std::fs::read_to_string(cfg.root.join(f)) {
+            Ok(c) => seal::check(manifest.files.get(f), &c),
+            Err(_) => SealState::Unsealed,
+        };
+        seal_states.insert(f.clone(), state);
     }
 
     let mut results = vec![];
@@ -184,22 +124,40 @@ pub fn gate(cfg: &Config, examples: &[Resolved]) -> Result<GateReport, String> {
                         let current: Vec<&(&TestCase, String)> = list.iter().filter(|(_, h)| *h == ex.hash).collect();
                         if current.is_empty() {
                             let old = list[0].1.clone();
-                            (Status::Stale, format!("test is @{old}, spec is @{}: regenerate", ex.hash), Some(list[0].0.file.clone()))
+                            (Status::Stale, format!("test is @{old}, spec is @{}: review the test against the spec and re-pin it", ex.hash), Some(list[0].0.file.clone()))
                         } else if let Some((t, _)) = current.iter().find(|(t, _)| t.outcome == Outcome::Failed) {
                             (Status::Failing, short(&t.message), Some(t.file.clone()))
                         } else if let Some((t, _)) = current.iter().find(|(t, _)| t.outcome == Outcome::Skipped) {
                             (Status::Skipped, "skipped".into(), Some(t.file.clone()))
                         } else {
-                            let t = current[0].0;
-                            match seals.get(&t.file) {
-                                Some(SealState::Broken) => {
-                                    (Status::Modified, "test file changed since the tester sealed it".into(), Some(t.file.clone()))
+                            // Every current test claiming the case, in every file, must hold up.
+                            let mut files: Vec<&String> = current.iter().map(|(t, _)| &t.file).collect();
+                            files.sort();
+                            files.dedup();
+                            let key = format!("{case}@{}", ex.hash);
+                            let mut verdict = (Status::Pass, String::new(), Some(files[0].clone()));
+                            for f in files {
+                                let v = match seal_states.get(f) {
+                                    Some(SealState::Broken) => {
+                                        Some((Status::Modified, "test file changed since the tester sealed it".to_string()))
+                                    }
+                                    Some(SealState::Unsealed) if cfg.require_seal => {
+                                        Some((Status::Unsealed, "test file is not sealed (`exemplar seal`)".to_string()))
+                                    }
+                                    _ if cfg.require_red && !manifest.files.get(f).is_some_and(|e| e.proven(&key)) => Some((
+                                        Status::Unproven,
+                                        "no failing run was recorded when this test was sealed".to_string(),
+                                    )),
+                                    _ => None,
+                                };
+                                // Report the first problem found, files in sorted order.
+                                if let Some((st, d)) = v {
+                                    if verdict.0 == Status::Pass {
+                                        verdict = (st, d, Some(f.clone()));
+                                    }
                                 }
-                                Some(SealState::Unsealed) if cfg.require_seal => {
-                                    (Status::Unsealed, "test file is not sealed (`exemplar seal`)".into(), Some(t.file.clone()))
-                                }
-                                _ => (Status::Pass, String::new(), Some(t.file.clone())),
                             }
+                            verdict
                         }
                     }
                 };
