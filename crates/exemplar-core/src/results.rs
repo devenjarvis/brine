@@ -28,8 +28,10 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
-/// The `version` every record and run manifest carries.
+/// The `version` every record carries.
 pub const VERSION: u32 = 1;
+/// The `version` of `latest.json` (2 added `tree`).
+pub const RUN_VERSION: u32 = 2;
 /// The latest run's manifest, in the results directory.
 pub const LATEST: &str = "latest.json";
 /// Where `exemplar run` puts each run's directory, under the results directory.
@@ -106,6 +108,8 @@ pub struct RunManifest {
     pub finished: u64,
     /// The command's exit code; `null` if a signal ended it.
     pub exit_code: Option<i32>,
+    /// The tree when the run started (see `tree`); `null` if it could not be read.
+    pub tree: Option<crate::tree::Fingerprint>,
 }
 
 /// One test's result for one case, from either source.
@@ -173,10 +177,15 @@ pub fn latest_run(cfg: &Config) -> Result<Option<RunManifest>, String> {
         return Ok(None);
     }
     let text = std::fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?;
-    let m: RunManifest = serde_json::from_str(&text).map_err(|e| format!("{}: {e}", path.display()))?;
-    if m.version != VERSION {
-        return Err(format!("{}: version {} is not supported (expected {VERSION})", path.display(), m.version));
+    // Check the version first, so an old manifest says so rather than naming a missing field.
+    let version = serde_json::from_str::<serde_json::Value>(&text).ok().and_then(|v| v["version"].as_u64());
+    if let Some(v) = version.filter(|v| *v != u64::from(RUN_VERSION)) {
+        return Err(format!(
+            "{}: version {v} is not supported (expected {RUN_VERSION}); run the tests again with `exemplar run -- <command>`",
+            path.display()
+        ));
     }
+    let m: RunManifest = serde_json::from_str(&text).map_err(|e| format!("{}: {e}", path.display()))?;
     Ok(Some(m))
 }
 
@@ -273,14 +282,26 @@ fn jsonl_files(dir: &Path) -> Result<Vec<PathBuf>, String> {
     Ok(out)
 }
 
-fn read_records(cfg: &Config, files: &[PathBuf]) -> Result<Vec<(Record, String)>, String> {
-    let mut out = vec![];
+/// Records with the root-relative file each came from, and the files that hold none.
+type Read = (Vec<(Record, String)>, Vec<String>);
+
+/// The records in `files`, and the files that hold none (empty, or cut off before the first line).
+fn read_records(cfg: &Config, files: &[PathBuf]) -> Result<Read, String> {
+    let (mut out, mut empty) = (vec![], vec![]);
     for f in files {
         let rel = cfg.rel(f);
         let text = std::fs::read_to_string(f).map_err(|e| format!("{}: {e}", f.display()))?;
-        out.extend(parse_records(&text, &rel)?.into_iter().map(|r| (r, rel.clone())));
+        let records = parse_records(&text, &rel)?;
+        if records.is_empty() {
+            empty.push(rel.clone());
+        }
+        out.extend(records.into_iter().map(|r| (r, rel.clone())));
     }
-    Ok(out)
+    Ok((out, empty))
+}
+
+fn empty_file(rel: &str) -> String {
+    format!("{rel}: no records (empty, or cut off: was a test process killed while writing?); its case shows as missing")
 }
 
 fn to_test(cfg: &Config, r: Record, source: String) -> TestCase {
@@ -317,7 +338,16 @@ pub fn load(cfg: &Config) -> Result<Loaded, String> {
         if files.is_empty() {
             out.warnings.push(format!("the latest run ({}) wrote no SDK results", run.run));
         }
-        for (r, source) in read_records(cfg, &files)? {
+        let (records, empty) = read_records(cfg, &files)?;
+        for rel in empty {
+            // Under require_run the run is all there is, so a lost record fails it.
+            if require_run {
+                out.problems.push(empty_file(&rel));
+            } else {
+                out.warnings.push(empty_file(&rel));
+            }
+        }
+        for (r, source) in records {
             if r.run.as_deref() != Some(run.run.as_str()) {
                 out.warnings.push(format!(
                     "{source}: {} is from run {:?}, not the latest run {}; ignored",
@@ -342,7 +372,9 @@ pub fn load(cfg: &Config) -> Result<Loaded, String> {
         }
     } else {
         out.any |= !loose_files.is_empty();
-        loose = read_records(cfg, &loose_files)?.into_iter().map(|(r, s)| to_test(cfg, r, s)).collect();
+        let (records, empty) = read_records(cfg, &loose_files)?;
+        out.warnings.extend(empty.iter().map(|rel| empty_file(rel)));
+        loose = records.into_iter().map(|(r, s)| to_test(cfg, r, s)).collect();
     }
     let mut sdk = merge_newest(from_run, loose);
     let sdk_keys: BTreeSet<(String, String)> = sdk.iter().map(|t| (t.case.clone(), t.file.clone())).collect();
@@ -393,6 +425,48 @@ pub fn load(cfg: &Config) -> Result<Loaded, String> {
     sdk.append(&mut out.tests);
     out.tests = sdk;
     Ok(out)
+}
+
+/// The gate's checks on the latest run itself: its command exited 0 (`require_clean_exit`)
+/// and the tree is as it was when it started (`require_current_tree`). Seal does not use
+/// these: it needs red runs, which exit non-zero.
+pub fn check_run(cfg: &Config, run: Option<&RunManifest>) -> Vec<String> {
+    let Some(run) = run else { return vec![] };
+    let mut out = vec![];
+    let again = format!("run the tests again (`exemplar run -- {}`)", run.command.join(" "));
+    if cfg.results.require_clean_exit && run.exit_code != Some(0) {
+        let how = match run.exit_code {
+            Some(c) => format!("exited with code {c}"),
+            None => "was ended by a signal".to_string(),
+        };
+        out.push(format!(
+            "the latest run ({}) {how}: its command must exit 0 to pass the gate (`[results] require_clean_exit`)",
+            run.run
+        ));
+    }
+    if cfg.results.require_current_tree {
+        match (&run.tree, crate::tree::scan(cfg)) {
+            (_, Err(e)) => out.push(format!("could not fingerprint the tree to compare with the latest run ({}): {e}", run.run)),
+            (None, _) => out.push(format!(
+                "the latest run ({}) recorded no tree fingerprint, so its results may not be this tree's: {again}",
+                run.run
+            )),
+            (Some(fp), Ok(now)) if now.fingerprint() != *fp => {
+                let changed = crate::tree::load(&results_dir(cfg).join(&run.dir)).map(|before| before.changed(&now)).unwrap_or_default();
+                let which = match changed.len() {
+                    0 => String::new(),
+                    n if n <= 5 => format!(": {}", changed.join(", ")),
+                    n => format!(": {} and {} more", changed[..5].join(", "), n - 5),
+                };
+                out.push(format!(
+                    "the tree changed since the latest run ({}) started{which}; its results are not this tree's: {again} (`[results] require_current_tree`)",
+                    run.run
+                ));
+            }
+            _ => {}
+        }
+    }
+    out
 }
 
 /// Merge the run's records with loose ones: for each (case, file) both report, keep the group

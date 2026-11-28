@@ -36,7 +36,9 @@
 //!
 //! Results: with `EXEMPLAR_RESULTS_DIR` set, each case writes one record (a
 //! JSON line, the format `exemplar gate` and `exemplar seal` read) to its own
-//! `.jsonl` file there, with the test's root-relative source file and its
+//! `.jsonl` file there (`<file>--<case>--<pid>.jsonl`: never replacing another
+//! record), with the test's root-relative source file (from `#[track_caller]`,
+//! never chosen by the caller) and its
 //! steps' facts, and `EXEMPLAR_RUN_ID` as its `run`. `exemplar run -- cargo
 //! test` sets both. A relative directory is taken from the nearest
 //! `exemplar.toml` at or above the working directory (cargo runs each crate's
@@ -159,8 +161,26 @@ impl Runner {
         Runner { results_dir, run_id }
     }
 
-    /// Run a single `Example`; `file` is the test's source file. Returns its result (does not panic).
-    pub fn run<W>(&self, example: &'static ExampleSpec, pinned: &str, steps: Steps<'_, W>, file: &str) -> CaseResult {
+    /// Run a single `Example` and return its result (does not panic). Its record names the
+    /// caller's source file, from `#[track_caller]`: a test cannot report for another file.
+    #[track_caller]
+    pub fn run<W>(&self, example: &'static ExampleSpec, pinned: &str, steps: Steps<'_, W>) -> CaseResult {
+        self.run_in(example, pinned, steps, Location::caller().file())
+    }
+
+    /// Run every row of a `Scenario Outline`, each with the steps `row_steps` builds for it.
+    /// Like [`Runner::run`], the records name the caller's source file.
+    #[track_caller]
+    pub fn run_rows<'a, W>(
+        &self,
+        example: &'static ExampleSpec,
+        pinned: &str,
+        row_steps: impl FnMut(&'static RowSpec) -> Steps<'a, W>,
+    ) -> Vec<CaseResult> {
+        self.run_rows_in(example, pinned, row_steps, Location::caller().file())
+    }
+
+    fn run_in<W>(&self, example: &'static ExampleSpec, pinned: &str, steps: Steps<'_, W>, file: &str) -> CaseResult {
         let name = test_name(example, pinned, None);
         let started = Instant::now();
         let mut r = if example.rows.is_some() {
@@ -173,8 +193,7 @@ impl Runner {
         r
     }
 
-    /// Run every row of a `Scenario Outline`, each with the steps `row_steps` builds for it.
-    pub fn run_rows<'a, W>(
+    fn run_rows_in<'a, W>(
         &self,
         example: &'static ExampleSpec,
         pinned: &str,
@@ -207,7 +226,8 @@ impl Runner {
         let case = format!("{}{}", example.id, row.map_or("", |r| r.id));
         let line = record(self.run_id.as_deref(), r, example, pinned, row, &file);
         let stem: String = format!("{file}--{case}").chars().map(|c| if c.is_ascii_alphanumeric() || c == '-' { c } else { '_' }).collect();
-        if let Err(e) = write_atomic(dir, &format!("{}.jsonl", unique(stem)), &line) {
+        // The process ID keeps test binaries (and processes) from overwriting each other's records.
+        if let Err(e) = write_new(dir, &unique(format!("{stem}--{}", std::process::id())), &line) {
             panic!("exemplar-test: could not write results to {} (EXEMPLAR_RESULTS_DIR): {e}", dir.display());
         }
     }
@@ -230,7 +250,7 @@ impl Runner {
     /// `scenario()` with this runner.
     #[track_caller]
     pub fn scenario<W>(&self, example: &'static ExampleSpec, pinned: &str, steps: Steps<'_, W>) {
-        let r = self.run(example, pinned, steps, Location::caller().file());
+        let r = self.run_in(example, pinned, steps, Location::caller().file());
         if let Some(e) = r.error {
             panic!("{}\n{e}", r.name);
         }
@@ -239,7 +259,7 @@ impl Runner {
     /// `scenario_rows()` with this runner.
     #[track_caller]
     pub fn scenario_rows<'a, W>(&self, example: &'static ExampleSpec, pinned: &str, row_steps: impl FnMut(&'static RowSpec) -> Steps<'a, W>) {
-        let results = self.run_rows(example, pinned, row_steps, Location::caller().file());
+        let results = self.run_rows_in(example, pinned, row_steps, Location::caller().file());
         let failed: Vec<String> =
             results.iter().filter_map(|r| r.error.as_ref().map(|e| format!("{}\n{e}", r.name))).collect();
         if !failed.is_empty() {
@@ -443,6 +463,7 @@ pub fn record(run: Option<&str>, r: &CaseResult, example: &ExampleSpec, pinned: 
 }
 
 /// `stem`, or `stem~2`, `stem~3`... when this process already wrote it (two tests claiming one case in one file).
+/// `stem` carries the process ID, so no other live process uses it.
 fn unique(stem: String) -> String {
     use std::collections::HashMap;
     use std::sync::{Mutex, OnceLock};
@@ -457,11 +478,29 @@ fn unique(stem: String) -> String {
     }
 }
 
-fn write_atomic(dir: &Path, name: &str, content: &str) -> std::io::Result<()> {
+/// Write `<stem>.jsonl` in `dir` through a temporary file, then rename. Never replaces a record:
+/// if the name is taken (an exited process with the same ID wrote it), `<stem>.N.jsonl` is used.
+fn write_new(dir: &Path, stem: &str, content: &str) -> std::io::Result<()> {
     use std::sync::atomic::{AtomicUsize, Ordering};
     static N: AtomicUsize = AtomicUsize::new(0);
     std::fs::create_dir_all(dir)?;
-    let tmp = dir.join(format!(".{name}.{}.{}.tmp", std::process::id(), N.fetch_add(1, Ordering::Relaxed)));
+    let tmp = dir.join(format!(".{stem}.{}.{}.tmp", std::process::id(), N.fetch_add(1, Ordering::Relaxed)));
     std::fs::write(&tmp, content)?;
-    std::fs::rename(&tmp, dir.join(name))
+    let mut n = 1;
+    loop {
+        let target = dir.join(if n == 1 { format!("{stem}.jsonl") } else { format!("{stem}.{n}.jsonl") });
+        // hard_link fails when the target exists, unlike rename, so a record is never replaced.
+        match std::fs::hard_link(&tmp, &target) {
+            Ok(()) => return std::fs::remove_file(&tmp),
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => n += 1,
+            Err(_) => {
+                // No hard links on this filesystem: check, then rename.
+                if target.exists() {
+                    n += 1;
+                    continue;
+                }
+                return std::fs::rename(&tmp, &target);
+            }
+        }
+    }
 }

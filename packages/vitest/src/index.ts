@@ -36,7 +36,8 @@
  *   iterating). Reading `values.length` reads none.
  * - Results: with `EXEMPLAR_RESULTS_DIR` set, each case writes one record (a
  *   JSON line, the format `exemplar gate` and `exemplar seal` read) to its own
- *   `.jsonl` file there: the case, its pin, the test file relative to the
+ *   `.jsonl` file there (`<file>--<case>--<pid>-<thread>.jsonl`, never
+ *   replacing another record): the case, its pin, the test file relative to the
  *   project root (the nearest `exemplar.toml` at or above the working
  *   directory), the outcome, and each step's facts (assertions made, values it
  *   has, values read), with `EXEMPLAR_RUN_ID` as its `run`.
@@ -313,16 +314,33 @@ async function report(
 	const file = (path.isAbsolute(testPath) ? path.relative(root, testPath) : testPath).split(path.sep).join('/');
 	const record = caseRecord(example, pinned, row, file, facts, error, env.EXEMPLAR_RUN_ID || null);
 	const dir = path.resolve(root, dirSetting);
-	// One file per case (a second test claiming the same case in the same file gets `~2`): no two writers share a file.
-	let stem = `${file}--${record.case}`.replace(/[^A-Za-z0-9-]/g, '_');
+	const { threadId } = await import('node:worker_threads');
+	// One file per case, never replacing another record: the process and worker thread keep
+	// workers (and other test processes) apart, and a second test claiming the same case in the
+	// same file gets `~2`.
+	let stem = `${file}--${record.case}`.replace(/[^A-Za-z0-9-]/g, '_') + `--${process.pid}-${threadId}`;
 	const n = (written.get(stem) ?? 0) + 1;
 	written.set(stem, n);
 	if (n > 1) stem += `~${n}`;
-	const target = path.join(dir, `${stem}.jsonl`);
-	const tmp = path.join(dir, `.${stem}.${process.pid}.${Math.random().toString(36).slice(2)}.tmp`);
+	const tmp = path.join(dir, `.${stem}.${Math.random().toString(36).slice(2)}.tmp`);
 	fs.mkdirSync(dir, { recursive: true });
 	fs.writeFileSync(tmp, JSON.stringify(record) + '\n');
-	fs.renameSync(tmp, target);
+	// linkSync fails if the name is taken (an exited process with the same ID), unlike renameSync.
+	for (let k = 1; ; k++) {
+		const target = path.join(dir, k === 1 ? `${stem}.jsonl` : `${stem}.${k}.jsonl`);
+		try {
+			fs.linkSync(tmp, target);
+			fs.unlinkSync(tmp);
+			return;
+		} catch (e) {
+			const code = (e as { code?: string }).code;
+			if (code === 'EEXIST') continue;
+			// No hard links on this filesystem: check, then rename.
+			if (fs.existsSync(target)) continue;
+			fs.renameSync(tmp, target);
+			return;
+		}
+	}
 }
 
 export interface ScenarioFn {

@@ -84,7 +84,7 @@ Regenerating the module never changes a pin.
 | `exemplar checklist [ID-prefix]` | The tester's grounding: rules first, then examples. |
 | `exemplar show [ID-prefix] [--rules]` | Examples with hashes, or just the rules. |
 | `exemplar scaffold <ID> --out <file> [--write]` | A test skeleton using the SDK: Rust when `<file>` ends in `.rs`, else TypeScript. |
-| `exemplar run -- <command…>` | Runs the tests as a new run: a fresh results directory and run ID for the SDKs, recorded as the latest run. Exits with the command's code. |
+| `exemplar run -- <command…>` | Runs the tests as a new run: a fresh results directory and run ID for the SDKs, recorded as the latest run with its exit code and a fingerprint of the tree. Exits with the command's code. |
 | `exemplar seal <files> [--allow-green]` | Records finished test files in `exemplar.seals.json`, with proof each case failed first. Later edits show as `modified`. |
 | `exemplar seal --remove <files>` | Drops sealed files from the manifest (the tester's way to retire a test whose example left the spec). |
 | `exemplar gate [--report out.json] [--seals path]` | Every example passes at every layer it names. |
@@ -116,6 +116,18 @@ manifest change: `exemplar seal --remove <file>` for a file that is gone, or
 re-sealing a file after its test for the removed example is taken out (sealing
 records only the cases in the latest results, so it prunes the rest).
 
+The gate also fails, whatever the cases say, when the latest `exemplar run`:
+
+- exited with a code other than `0`, or was ended by a signal
+  (`[results] require_clean_exit`, on by default). A crashed test binary or a
+  failure outside any `scenario()` fails the gate even if every record passed.
+- ran on another tree: a file changed, appeared or was removed since the run
+  started (`[results] require_current_tree`, on by default). The gate names
+  the files. Change the implementation after a green run and the gate fails
+  until the tests run again.
+
+`exemplar seal` does not check either: it needs red runs, which exit non-zero.
+
 ## Results
 
 Every case runs through an SDK's `scenario()`, so the SDKs report: facts, in
@@ -127,14 +139,36 @@ exemplar gate
 ```
 
 `exemplar run` creates `<dir>/runs/<run id>/` (`dir` is `[results] dir`,
-default `.exemplar/results`), runs the command with `EXEMPLAR_RESULTS_DIR` set
-to it (absolute) and `EXEMPLAR_RUN_ID` set to the ID, and when the command
-exits, failing or not (seal needs red runs), writes `<dir>/latest.json`:
+default `.exemplar/results`), fingerprints the tree, runs the command with
+`EXEMPLAR_RESULTS_DIR` set to it (absolute) and `EXEMPLAR_RUN_ID` set to the
+ID, and when the command exits, failing or not (seal needs red runs), writes
+`<dir>/latest.json`:
 
 ```json
-{ "version": 1, "run": "1764324915123-4242", "dir": "runs/1764324915123-4242",
-  "command": ["cargo", "test"], "started": 1764324915123, "finished": 1764324921007, "exit_code": 0 }
+{ "version": 2, "run": "1764324915123-4242", "dir": "runs/1764324915123-4242",
+  "command": ["cargo", "test"], "started": 1764324915123, "finished": 1764324921007, "exit_code": 0,
+  "tree": { "source": "git", "sha256": "9f2c…", "files": 64 } }
 ```
+
+| Field | Meaning |
+| --- | --- |
+| `version` | `2`. A `latest.json` of another version is an error: run the tests again. |
+| `run`, `dir` | The run's ID, and its directory relative to the results directory. |
+| `command` | What ran. |
+| `started`, `finished` | Milliseconds since the Unix epoch. |
+| `exit_code` | The command's exit code; `null` if a signal ended it. |
+| `tree` | The tree when the run started: which files were counted (`source`), a SHA-256 over every file's path and content ID, and how many files. `null` if it could not be read (the gate then fails). |
+
+The tree is the files git knows under the root (tracked, plus untracked files
+it does not ignore), or with `[results] tree = [globs]` the files matching
+those, or outside a git repo every file (skipping hidden directories, `target`
+and `node_modules`). Unmodified tracked files cost nothing: their ID is git's
+blob ID; others are hashed with `git hash-object`, so committing after a run
+does not change the fingerprint. The seal manifest, the results directory and
+`[results] junit` files never count. The run also keeps its file list in
+`runs/<id>/tree.json`, so the gate can name what changed, and warns if the
+command itself changed the tree. Files the tests write into the tree must be
+ignored by git (or left out of `tree`), or the gate will not accept the run.
 
 The five newest runs are kept. With several SDKs in one project, run them in
 one command (`exemplar run -- sh -c 'cargo test && npx vitest run'`): only the
@@ -143,8 +177,11 @@ latest run counts.
 ### Results format
 
 Each SDK writes one JSON object per line (JSONL), one record per case, each in
-its own `.jsonl` file in `EXEMPLAR_RESULTS_DIR` (written to a temporary file,
-then renamed), so parallel workers and processes never share a file:
+its own `.jsonl` file in `EXEMPLAR_RESULTS_DIR`, named
+`<file>--<case>--<process ID>.jsonl` (`~2` for a second test claiming the same
+case in the same file; the Vitest SDK adds its worker thread). Each is written
+to a temporary file, then linked into place, never replacing a file already
+there, so parallel workers and processes never share or overwrite a record:
 
 ```json
 {"version":1,"run":"1764324915123-4242","sdk":"exemplar-test 0.1.0","case":"PICK-SEAT-001","example":"PICK-SEAT-001","row":null,
@@ -171,7 +208,9 @@ then renamed), so parallel workers and processes never share a file:
 | `steps[].outcome_step` | The SDK's view of whether it is an outcome step. The gate works this out from the spec. |
 
 Unknown fields, another `version`, and a `case` that is not `example` plus
-`row` are errors, naming the file and line. Parsing lives in `exemplar-core`
+`row` are errors, naming the file and line. A `.jsonl` file with no records
+(empty, or cut off: a test process killed while writing) is a warning naming
+it, and fails the gate (and seal) under `require_run`. Parsing lives in `exemplar-core`
 (`results`), shared by the gate and seal.
 
 ### Where results come from
@@ -181,7 +220,9 @@ Unknown fields, another `version`, and a `case` that is not `example` plus
 - **Loose records**: `.jsonl` files directly in `[results] dir`, written when
   you set `EXEMPLAR_RESULTS_DIR` yourself (a relative path is taken from the
   project root). For each case and test file reported by both, the group (run
-  or loose) that finished last wins; within a group every record counts.
+  or loose) that finished last wins; within a group every record counts: if
+  any failed, the case is `failing`, and the detail says how many other
+  records for it did not.
 - **JUnit** (`[results] junit`), for tests that use no SDK: a test counts for a
   case when its name contains `<ID>[row]@<hash>`. A JUnit test for a case and
   file that an SDK record already reports is dropped: it is the same test,
@@ -270,6 +311,9 @@ fn pick_inv_002() {
 With `EXEMPLAR_RESULTS_DIR` set (`exemplar run -- cargo test` sets it), each
 case writes its record (see [Results format](#results-format)) with the
 test's source file from `#[track_caller]`, made relative to the project root.
+A caller cannot choose it: `Runner::run` and `Runner::run_rows` (which return
+results instead of panicking) take no file either, so a test can only report
+for the file it is in, and that file must be sealed like any other.
 A relative directory is resolved from the nearest `exemplar.toml`. The SDK
 writes no JUnit: libtest has none on stable, and one format keeps one source
 per case.
@@ -468,6 +512,9 @@ tests = ["workers/api/src/**/*.test.ts"]
 [results]
 dir = ".exemplar/results"   # SDK results; `exemplar run` puts runs/<id> here (the default)
 require_run = true          # only the latest `exemplar run` counts
+require_clean_exit = true   # the latest run's command exited 0 (the default)
+require_current_tree = true # the tree is as it was when the latest run started (the default)
+tree = ["src/**", "tests/**"]  # the files the fingerprint covers (default: git's files)
 # JUnit, for tests that use no SDK:
 junit = ["reports/junit/*.xml"]
 # Runners started in a sub-package report paths relative to it:

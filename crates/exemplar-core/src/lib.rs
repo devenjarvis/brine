@@ -17,6 +17,7 @@ pub mod resolve;
 pub mod results;
 pub mod scaffold;
 pub mod seal;
+pub mod tree;
 pub mod values;
 
 use config::Config;

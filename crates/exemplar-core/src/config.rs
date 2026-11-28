@@ -20,6 +20,9 @@
 //! [results]
 //! dir = ".exemplar/results"   # SDK results; `exemplar run` makes runs/<id> here
 //! require_run = false         # true: only results from the latest `exemplar run` count
+//! require_clean_exit = true   # the latest run's command must have exited 0
+//! require_current_tree = true # the tree must be as it was when the latest run started
+//! tree = []                   # globs the tree fingerprint covers; empty: git's files (or every file)
 //! junit = ["reports/junit/*.xml"]
 //! base = { "reports/junit/worker.xml" = "workers/api" }
 //! ```
@@ -73,6 +76,16 @@ pub struct Results {
     /// Only results from the latest `exemplar run` count.
     #[serde(default)]
     pub require_run: bool,
+    /// The gate fails when the latest run's command did not exit 0 (or a signal ended it).
+    #[serde(default = "yes")]
+    pub require_clean_exit: bool,
+    /// The gate fails when the tree's fingerprint differs from the one the latest run recorded.
+    #[serde(default = "yes")]
+    pub require_current_tree: bool,
+    /// Globs (root-relative) of the files the tree fingerprint covers. Empty: the files git
+    /// knows (tracked, plus untracked files it does not ignore), or every file outside a git repo.
+    #[serde(default)]
+    pub tree: Vec<String>,
     /// JUnit XML globs: the fallback for tests that do not use an exemplar SDK.
     #[serde(default)]
     pub junit: Vec<String>,
@@ -84,13 +97,25 @@ pub struct Results {
 
 pub const DEFAULT_RESULTS_DIR: &str = ".exemplar/results";
 
+fn yes() -> bool {
+    true
+}
+
 fn default_results_dir() -> String {
     DEFAULT_RESULTS_DIR.into()
 }
 
 impl Default for Results {
     fn default() -> Self {
-        Results { dir: default_results_dir(), require_run: false, junit: vec![], base: Default::default() }
+        Results {
+            dir: default_results_dir(),
+            require_run: false,
+            require_clean_exit: true,
+            require_current_tree: true,
+            tree: vec![],
+            junit: vec![],
+            base: Default::default(),
+        }
     }
 }
 
@@ -140,7 +165,8 @@ impl Config {
         for l in &self.layers {
             check(&format!("[[layer]] `{}` tests", l.name), &l.tests)?;
         }
-        check("results.junit", &self.results.junit)
+        check("results.junit", &self.results.junit)?;
+        check("results.tree", &self.results.tree)
     }
 
     pub fn lint_options(&self) -> crate::lint::Options {

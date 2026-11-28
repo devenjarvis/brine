@@ -20,6 +20,11 @@
 //! exists, or a sealed case that is in no spec, is a report-level problem.
 //! With `require_red`, a passing case whose `<case>@<hash>` has no recorded failing run
 //! (or `--allow-green` waiver) in its file's entry is `unproven`.
+//!
+//! The latest run itself must hold up too (`results::check_run`): its command exited 0
+//! (`[results] require_clean_exit`) and the tree has not changed since it started
+//! (`[results] require_current_tree`). Several records for one case and file count
+//! together: if any failed, the case is `failing`.
 
 use crate::config::Config;
 use crate::resolve::{Resolved, ResolvedStep};
@@ -148,7 +153,14 @@ pub fn gate(cfg: &Config, examples: &[Resolved], seals: Option<&Path>) -> Result
                             let old = list[0].1.clone();
                             (Status::Stale, format!("test is @{old}, spec is @{}: review the test against the spec and re-pin it", ex.hash), Some(list[0].0.file.clone()))
                         } else if let Some((t, _)) = current.iter().find(|(t, _)| t.outcome == Outcome::Failed) {
-                            (Status::Failing, short(&t.message), Some(t.file.clone()))
+                            // Records for one case and file that disagree: the failure stands, and says so.
+                            let others = current.iter().filter(|(o, _)| o.file == t.file && o.outcome != Outcome::Failed).count();
+                            let note = if others > 0 {
+                                format!(" ({others} other record(s) for this case in {} did not fail; any failure fails the case)", t.file)
+                            } else {
+                                String::new()
+                            };
+                            (Status::Failing, short(&t.message) + &note, Some(t.file.clone()))
                         } else if let Some((t, _)) = current.iter().find(|(t, _)| t.outcome == Outcome::Skipped) {
                             (Status::Skipped, "skipped".into(), Some(t.file.clone()))
                         } else {
@@ -204,6 +216,7 @@ pub fn gate(cfg: &Config, examples: &[Resolved], seals: Option<&Path>) -> Result
         problems.push(format!("no examples to check: {files} spec file(s) matched `specs` {:?}", cfg.specs));
     }
     problems.extend(loaded.problems);
+    problems.extend(results::check_run(cfg, loaded.run.as_ref()));
     Ok(GateReport { results, warnings, run: loaded.run.map(|r| r.run), examples: examples.len(), problems, lint: vec![] })
 }
 
