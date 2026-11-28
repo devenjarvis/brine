@@ -14,9 +14,21 @@
  *   step unwritten, fails the test: a test can't silently skip the Then.
  * - The test is named `<ID>@<hash>: <title>` so `exemplar gate` can match it.
  * - A failing step's error starts with the step's own words.
+ * - An outcome step (a Then, and every And/But after the first Then) must
+ *   assert: if no `expect` ran during it, the test fails with a
+ *   SpecMismatchError. Given/When steps, and And/But before the first Then, are
+ *   not checked. The check reads Vitest's `expect.getState().assertionCalls`
+ *   before and after the step; it counts every `expect(...)` call, including
+ *   `expect.soft` and `expect(...).resolves/.rejects`, which register when
+ *   `expect()` is called. Limit: that counter is global state shared by the
+ *   worker, so under `test.concurrent` (tests interleaving in one file) another
+ *   test's assertions can be counted (an empty step may then pass) and Vitest
+ *   resets the counter when a concurrent test starts (the check is skipped if
+ *   the counter went down). Assertions made via a test-local `expect` from the
+ *   test context are not seen. Use sequential tests for a reliable check.
  */
 
-import { it, type TestOptions } from 'vitest';
+import { expect, it, type TestOptions } from 'vitest';
 
 export type Value = string | number;
 export type Keyword = 'Given' | 'When' | 'Then' | 'And' | 'But';
@@ -102,10 +114,18 @@ export function bindSteps(steps: readonly StepSpec[], register: (s: Steps) => vo
 
 /** Run bound steps in order. A failure names the step and shows how far the scenario got. */
 export async function runSteps(bound: Array<[StepSpec, StepFn]>): Promise<void> {
+	let seenThen = false;
 	for (let i = 0; i < bound.length; i++) {
 		const [step, fn] = bound[i];
+		if (step.keyword === 'Then') seenThen = true;
+		const outcome = seenThen;
 		try {
+			const before = expect.getState().assertionCalls;
 			await fn(step);
+			// A lower count means the shared counter was reset mid-step (concurrent tests): unknown, so don't fail.
+			if (outcome && expect.getState().assertionCalls === before) {
+				throw new SpecMismatchError('this step made no assertion: an outcome step must call expect()');
+			}
 		} catch (err) {
 			const trail = bound
 				.map(([s], j) => `${j < i ? '  ok   ' : j === i ? '  FAIL ' : '       '}${s.keyword.toUpperCase()} ${s.text}`)

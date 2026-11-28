@@ -32,7 +32,7 @@ scenario(PICK_INV_002, (s) => {
 | --- | --- |
 | `crates/exemplar-core` | Parser, linter, formatter, resolver, TS generator, scaffold, seal, gate. A library, so every front end reads specs the same way. |
 | `crates/exemplar-cli` | The `exemplar` binary. |
-| `packages/vitest` | `@exemplar/vitest`: `scenario()` / `scenario.rows()` for Vitest. |
+| `packages/vitest` | `@exemplar/vitest`: `scenario()` / `scenario.rows()` for Vitest. Outcome steps (`Then`, and `And`/`But` after it) must assert: one that calls no `expect` fails the test. |
 | `conformance/cases` | Golden inputs and outputs every implementation must match. |
 | `conformance/gherkin` | Checks every conformance file with Cucumber's own Gherkin parser. |
 
