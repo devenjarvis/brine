@@ -32,13 +32,18 @@ against the spec and hands each step its values by name.
 
 ## What's here
 
+Every SDK goes by `brine` in test code: `use brine::...` in Rust (the crate
+is `brine-test`), `brine.Scenario(...)` in Go
+(`github.com/devenjarvis/brine/packages/brine`), and the npm package
+`brine-test` for Vitest.
+
 | Path | What |
 | --- | --- |
 | `crates/brine-core` | Parser, linter, formatter, resolver, TS and Rust generators, scaffold, seal, gate. A library, so every front end reads specs the same way. |
 | `crates/brine-cli` | The `brine` binary. |
 | `crates/brine-test` | The Rust SDK: `scenario()` / `scenario_rows()` for `cargo test`, reporting each case to the gate. See [Rust SDK](#rust-sdk). |
 | `packages/brine` | The Go SDK: `brine.Scenario()` / `ScenarioRows()` for `go test`, reporting each case to the gate. See [Go SDK](#go-sdk). |
-| `packages/vitest` | `@brine/vitest`: `scenario()` / `scenario.rows()` for Vitest, reporting each case to the gate. Outcome steps (`Then`, and `And`/`But` after it) must assert: one that calls no `expect` fails the test. |
+| `packages/vitest` | `brine-test` on npm: `scenario()` / `scenario.rows()` for Vitest, reporting each case to the gate. Outcome steps (`Then`, and `And`/`But` after it) must assert: one that calls no `expect` fails the test. |
 | `specs/` | Brine's own specs, tested with the Rust SDK and gated in CI. See [Dogfooding](#dogfooding). |
 | `conformance/cases` | Golden inputs and outputs every implementation must match. |
 | `conformance/gherkin` | Checks every conformance file with Cucumber's own Gherkin parser. |
@@ -296,7 +301,7 @@ JUnit is `unasserted` (or `unread`), with a detail saying so.
 
 ## Vitest SDK
 
-`@brine/vitest`: `s.given(text, fn)` and the other step methods take the
+`brine-test` (`import { scenario } from 'brine-test'`): `s.given(text, fn)` and the other step methods take the
 step's text (see [Step text](#step-text)) and a function called with the
 step's values by name, then the step itself:
 `(slots, { keyword, text, values }) => ...`. The names are typed from the text
@@ -322,7 +327,7 @@ named after the feature's `Prefix:` in lowercase (`PICK` -> `pick`), with an
 `brine-test` crate (a dev-dependency):
 
 ```rust
-use brine_test::{scenario, Steps};
+use brine::{scenario, Steps};
 
 include!("../../../specs/booking.gen.rs");
 

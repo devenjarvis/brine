@@ -8,7 +8,7 @@ use crate::gen_ts::const_name;
 use crate::resolve::{Resolved, ResolvedStep};
 use crate::values::Value;
 
-pub const SDK_CRATE: &str = "brine_test";
+pub const SDK_CRATE: &str = "brine";
 
 /// Where a spec's generated module goes.
 pub fn module_path(spec_path: &str) -> String {

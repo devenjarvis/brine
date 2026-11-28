@@ -561,11 +561,11 @@ mod booking {
 
 #[test]
 fn the_rust_sdk_writes_records_core_reads() {
-    use brine_test::{Runner, Steps};
+    use brine::{Runner, Steps};
     let dir = std::env::temp_dir().join(format!("brine-core-sdk-records-{}", std::process::id()));
     let _ = fs::remove_dir_all(&dir);
     let runner = Runner { results_dir: Some(dir.clone()), run_id: Some("r9".into()) };
-    let steps = |row: &'static brine_test::RowSpec| {
+    let steps = |row: &'static brine::RowSpec| {
         Steps::new(())
             .given("pickup hours on Mondays from {open} to {close} with {minutes}-minute slots", |_, _| {})
             .and("a lead time of {hours} hours", |_, _| {})
@@ -589,7 +589,7 @@ fn the_rust_sdk_writes_records_core_reads() {
     let then = &a.steps[4];
     assert_eq!((then.keyword.as_str(), then.outcome_step, then.assertions, then.values, then.values_read.clone()), ("Then", true, Some(1), 1, vec![0]));
     // Strings with quotes survive the SDK's JSON.
-    let quoted = brine_test::record(None, &brine_test::CaseResult { name: "n".into(), error: Some("a \"b\"\n\tc".into()), steps: vec![], seconds: 0.0 }, &booking::pick::PICK_SEAT_001, "6a8a", None, "src/lead \"quoted\".rs");
+    let quoted = brine::record(None, &brine::CaseResult { name: "n".into(), error: Some("a \"b\"\n\tc".into()), steps: vec![], seconds: 0.0 }, &booking::pick::PICK_SEAT_001, "6a8a", None, "src/lead \"quoted\".rs");
     let r = &brine_core::results::parse_records(&quoted, "q").unwrap()[0];
     assert_eq!((r.file.as_str(), r.message.as_str()), ("src/lead \"quoted\".rs", "a \"b\"\n\tc"));
     let _ = fs::remove_dir_all(&dir);

@@ -4,7 +4,7 @@
 
 #[allow(dead_code, unused_imports)]
 pub mod val {
-    use ::brine_test::spec::{ExampleSpec, Keyword, RowSpec, RuleSpec, SlotSpec, StepSpec, Value};
+    use ::brine::spec::{ExampleSpec, Keyword, RowSpec, RuleSpec, SlotSpec, StepSpec, Value};
 
     /// VAL-ORDER-001: Values of each kind, in order
     pub const VAL_ORDER_001: ExampleSpec = ExampleSpec {

@@ -4,7 +4,7 @@
 
 #[allow(dead_code, unused_imports)]
 pub mod shop {
-    use ::brine_test::spec::{ExampleSpec, Keyword, RowSpec, RuleSpec, SlotSpec, StepSpec, Value};
+    use ::brine::spec::{ExampleSpec, Keyword, RowSpec, RuleSpec, SlotSpec, StepSpec, Value};
 
     /// SHOP-CART-001: Hedging and no Then
     pub const SHOP_CART_001: ExampleSpec = ExampleSpec {

@@ -11,7 +11,7 @@ mod fmt_ids {
 }
 
 use booking::pick::{PICK_LEAD_001, PICK_SEAT_001, PICK_SEAT_002};
-use brine_test::{Runner, Steps, Value};
+use brine::{Runner, Steps, Value};
 use std::panic::{catch_unwind, AssertUnwindSafe};
 
 // PICK-SEAT-001's steps, as a test writes them.
@@ -51,7 +51,7 @@ fn runner() -> Runner {
     Runner { results_dir: None, run_id: None }
 }
 
-fn error(r: &brine_test::CaseResult) -> &str {
+fn error(r: &brine::CaseResult) -> &str {
     r.error.as_deref().unwrap_or("")
 }
 

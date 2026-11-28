@@ -4,7 +4,7 @@
 
 #[allow(dead_code, unused_imports)]
 pub mod shop {
-    use ::brine_test::spec::{ExampleSpec, Keyword, RowSpec, RuleSpec, SlotSpec, StepSpec, Value};
+    use ::brine::spec::{ExampleSpec, Keyword, RowSpec, RuleSpec, SlotSpec, StepSpec, Value};
 
     /// SHOP-TOTAL-007: One item
     pub const SHOP_TOTAL_007: ExampleSpec = ExampleSpec {

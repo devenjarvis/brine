@@ -418,7 +418,7 @@ func TestRecordsCarryTheCaseTheTestFileAndStepFacts(t *testing.T) {
 
 	pass := read(t, filepath.Join(dir, files[0]))
 	must(t, strings.Count(pass, "\n") == 1 && strings.HasSuffix(pass, "\n"), "%s", pass)
-	must(t, strings.HasPrefix(pass, `{"version":1,"run":"run-1","sdk":"brine-go `), "%s", pass)
+	must(t, strings.HasPrefix(pass, `{"version":1,"run":"run-1","sdk":"brine-test/go `), "%s", pass)
 	must(t, strings.Contains(pass, `"case":"PICK-SEAT-001","example":"PICK-SEAT-001","row":null,"pin":"6a8a","title":"Booking the last seat","file":"`+thisFile+`","outcome":"passed","message":""`), "%s", pass)
 	must(t, strings.Contains(pass, `{"index":3,"keyword":"And","outcome":"passed","outcome_step":true,"assertions":1,"values":2,"values_read":[1]}`), "%s", pass)
 	fail := read(t, filepath.Join(dir, files[2]))

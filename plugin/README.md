@@ -28,7 +28,7 @@ To give everyone who opens a repo the plugin, add this to the repo's
 | | Name | Does |
 | --- | --- | --- |
 | Skill | `/brine:spec` | The whole loop for a behavior change: draft the spec with the person, ask the questions that matter, then the tester and the coder, then one PR. |
-| Skill | `/brine:tester` | How to write, pin, run red and seal spec tests with `@brine/vitest`, `brine-test` or Go's `brine`, from the spec alone. |
+| Skill | `/brine:tester` | How to write, pin, run red and seal spec tests with Brine's SDKs (`brine-test` for Vitest and Rust, `brine` for Go), from the spec alone. |
 | Skill | `/brine:setup` | Adopt Brine in a repo: CLI, `brine.toml`, SDK, scripts, the Brine notes, CI and the plugin setting. |
 | Agent | `brine:tester` | Writes and seals tests for the IDs it's given, never reading the implementation. |
 | Agent | `brine:coder` | Makes the gate pass without touching the spec, config, manifest or sealed tests. |

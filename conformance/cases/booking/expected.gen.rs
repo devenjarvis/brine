@@ -4,7 +4,7 @@
 
 #[allow(dead_code, unused_imports)]
 pub mod pick {
-    use ::brine_test::spec::{ExampleSpec, Keyword, RowSpec, RuleSpec, SlotSpec, StepSpec, Value};
+    use ::brine::spec::{ExampleSpec, Keyword, RowSpec, RuleSpec, SlotSpec, StepSpec, Value};
 
     /// PICK-SEAT-001: Booking the last seat
     pub const PICK_SEAT_001: ExampleSpec = ExampleSpec {

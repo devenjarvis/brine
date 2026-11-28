@@ -1,6 +1,6 @@
 ---
 name: tester
-description: Write and seal tests from a Brine spec (specs/**/*.feature) with the @brine/vitest, brine-test or Go brine SDK, without reading the implementation. Use when asked to write, regenerate or fix spec tests for example IDs like PICK-INV-002.
+description: Write and seal tests from a Brine spec (specs/**/*.feature) with Brine's SDKs (`brine-test` for Vitest and Rust, `brine` for Go), without reading the implementation. Use when asked to write, regenerate or fix spec tests for example IDs like PICK-INV-002.
 ---
 
 # Brine tester
@@ -67,7 +67,7 @@ is ambiguous: report it as a question (below), don't go and look.
    step's text filled in.
 3. Fill in every step.
 
-   TypeScript (`@brine/vitest`):
+   TypeScript (`brine-test` on npm):
 
    ```ts
    scenario(PICK_INV_002, '85fe', (s) => {
@@ -81,7 +81,7 @@ is ambiguous: report it as a question (below), don't go and look.
    });
    ```
 
-   Rust (`brine-test`):
+   Rust (the `brine-test` crate, `use brine::...`):
 
    ```rust
    scenario(
@@ -95,7 +95,7 @@ is ambiguous: report it as a question (below), don't go and look.
    );
    ```
 
-   Go (`brine`):
+   Go (`github.com/devenjarvis/brine/packages/brine`):
 
    ```go
    func TestPICK_INV_002(t *testing.T) {

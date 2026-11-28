@@ -46,7 +46,7 @@ type record struct {
 func Record(run string, r CaseResult, example *ExampleSpec, pinned string, row *RowSpec, file string) string {
 	rec := record{
 		Version: 1,
-		SDK:     "brine-go " + Version,
+		SDK:     "brine-test/go " + Version,
 		Case:    example.ID,
 		Example: example.ID,
 		Pin:     pinned,

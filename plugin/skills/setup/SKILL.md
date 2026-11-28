@@ -30,8 +30,8 @@ excuse. Then `brine lint`.
 
 ## 3. The SDK and scripts
 
-- TypeScript: add `@brine/vitest` as a dev dependency.
-- Rust: add `brine-test` as a dev-dependency.
+- TypeScript: add `brine-test` as a dev dependency.
+- Rust: add `brine-test` as a dev-dependency (tests write `use brine::...`).
 - Go: `go get github.com/devenjarvis/brine/packages/brine`. `brine gen go`
   writes each spec's file into the Go package of the spec's directory
   (`specs/` -> `package specs`), so that directory must be inside the Go module
