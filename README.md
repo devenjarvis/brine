@@ -41,6 +41,7 @@ against the spec and hands each step its values by name.
 | `specs/` | Brine's own specs, tested with the Rust SDK and gated in CI. See [Dogfooding](#dogfooding). |
 | `conformance/cases` | Golden inputs and outputs every implementation must match. |
 | `conformance/gherkin` | Checks every conformance file with Cucumber's own Gherkin parser. |
+| `plugin/` | The `brine` Claude Code plugin: the `/brine:spec` workflow and the tester and coder agents. See [Claude Code plugin](#claude-code-plugin). |
 
 ## The format
 
@@ -575,6 +576,23 @@ base = { "reports/junit/worker.xml" = "workers/api" }
 Unknown keys (at any level) and globs that do not compile are errors when the
 config loads, naming the key or pattern, so a typo like `require_seals` cannot
 silently turn a check off.
+
+## Claude Code plugin
+
+`plugin/` is a Claude Code plugin, so repos that use Brine install the agent
+workflow instead of copying it:
+
+```
+/plugin marketplace add devenjarvis/brine
+/plugin install brine@brine
+```
+
+`/brine:spec` runs a behavior change end to end: it drafts the spec with the
+person and asks the questions that matter, the `brine:tester` agent writes and
+seals tests from the spec alone, and the `brine:coder` agent makes the gate
+pass. `/brine:setup` adopts Brine in a repo. What differs per repo (commands,
+layers, what the tester may read, solo or team) lives in a `## Brine` section
+of its `CLAUDE.md`. See [`plugin/README.md`](plugin/README.md).
 
 ## Development
 
