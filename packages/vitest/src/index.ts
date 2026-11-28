@@ -3,15 +3,22 @@
  * `brine gen ts` generates from a spec.
  *
  *   scenario(PICK_INV_002, '97c8', (s) => {
- *     s.given(() => seedTroop({ samoas: 20 }));
- *     s.when(async ({ values: [boxes] }) => (res = await book({ samoas: boxes })));
- *     s.then(() => expect(res.status).toBe(201));
- *     s.and(({ values: [onHand] }) => expect(inventory().samoas).toBe(onHand));
+ *     s.given('the troop has {boxes} Samoas on hand', ({ boxes }) => seedTroop({ samoas: boxes }));
+ *     s.when('a parent books {boxes} Samoas', async ({ boxes }) => (res = await book({ samoas: boxes })));
+ *     s.then('the booking is {status}', ({ status }) => expect(res.body.status).toBe(status));
+ *     s.and('the troop has {left} Samoas on hand', ({ left }) => expect(inventory().samoas).toBe(left));
  *   });
  *
- * - Each `s.given/when/then/and/but` binds to the spec's next step, in order,
- *   and gets that step's typed values. Calling them out of order, or leaving a
- *   step unwritten, fails the test: a test can't silently skip the Then.
+ * - Each `s.given/when/then/and/but` binds to the spec's next step, in order.
+ *   Calling them out of order, or leaving a step unwritten, fails the test: a
+ *   test can't silently skip the Then.
+ * - The first argument is the step's own words, with `{name}` where the spec
+ *   has a typed value (or, in a Scenario Outline, a `<placeholder>`). They must
+ *   match the spec's step, so the test reads like the spec and can't drift from
+ *   it; a reworded step fails with a SpecMismatchError until the test is
+ *   reviewed. The step function gets each `{name}`'s value by name (typed:
+ *   destructuring a name the text doesn't have is a compile error), and the
+ *   step itself (`keyword`, `text`, `values`) second.
  * - The second argument pins the spec version the test was written against
  *   (the hash `brine show` / `brine scaffold` print). The test is named
  *   `<ID>@<pinned hash>: <title>`, so `brine gate` reports it `stale` when the
@@ -54,6 +61,18 @@ export interface StepSpec {
 	readonly keyword: Keyword;
 	readonly text: string;
 	readonly values: readonly Value[];
+	/** The step's words with `{}` for each slot; a test writes them with a name in each `{}`. */
+	readonly pattern: string;
+	/** One per `{}` in `pattern`, in order. */
+	readonly slots: readonly SlotSpec[];
+}
+
+/** What a `{name}` in a test's step text reads. */
+export interface SlotSpec {
+	/** The typed value; for a placeholder, its row's cell (typed when the whole cell is one value, else its text). */
+	readonly value: Value;
+	/** The indexes in `values` that this slot holds: reading the slot reads them. */
+	readonly reads: readonly number[];
 }
 
 export interface RowSpec {
@@ -74,14 +93,34 @@ export interface ExampleSpec {
 	readonly rows?: readonly RowSpec[];
 }
 
-export type StepFn = (step: StepSpec) => unknown | Promise<unknown>;
+/** The `{name}`s in a step's text: `'the {time} slot has {seats} seats'` -> `'time' | 'seats'`. */
+export type SlotNames<T extends string> = T extends `${string}{${infer Name}}${infer Rest}` ? Name | SlotNames<Rest> : never;
+
+/** A step's values, by the names its text gives them. */
+export type Slots<T extends string> = { readonly [K in SlotNames<T>]: Value };
+
+/** The step itself: its words as in the spec (row cells filled in), and its typed values in order. */
+export interface StepContext {
+	readonly keyword: Keyword;
+	readonly text: string;
+	readonly values: readonly Value[];
+}
+
+export type StepFn<T extends string = string> = (slots: Slots<T>, step: StepContext) => unknown | Promise<unknown>;
 
 export interface Steps {
-	given(fn: StepFn): void;
-	when(fn: StepFn): void;
-	then(fn: StepFn): void;
-	and(fn: StepFn): void;
-	but(fn: StepFn): void;
+	given<T extends string>(text: T, fn: StepFn<T>): void;
+	when<T extends string>(text: T, fn: StepFn<T>): void;
+	then<T extends string>(text: T, fn: StepFn<T>): void;
+	and<T extends string>(text: T, fn: StepFn<T>): void;
+	but<T extends string>(text: T, fn: StepFn<T>): void;
+}
+
+/** A step function bound to its spec step, with the names the test gave its slots. */
+export interface BoundStep {
+	readonly step: StepSpec;
+	readonly fn: StepFn;
+	readonly names: readonly string[];
 }
 
 type Method = keyof Steps;
@@ -108,12 +147,55 @@ export function checkPinned(example: ExampleSpec, pinned: string): void {
 	}
 }
 
-/** Bind the step functions a test registers to the spec's steps, checking order. */
-export function bindSteps(steps: readonly StepSpec[], register: (s: Steps) => void): Array<[StepSpec, StepFn]> {
-	const bound: Array<[StepSpec, StepFn]> = [];
+const SLOT = /\{([^{}]*)\}/g;
+const NAME = /^[A-Za-z_$][A-Za-z0-9_$]*$/;
+
+/** The `{}`-pattern of a test's step text, and the names in it. */
+export function parseStepText(text: string): { pattern: string; names: string[] } {
+	const names = [...text.matchAll(SLOT)].map((m) => m[1]);
+	return { pattern: text.replace(SLOT, '{}'), names };
+}
+
+/** The spec's pattern as a test writes it, a `{?}` for each slot still to be named. */
+const wanted = (step: StepSpec) => step.pattern.replaceAll('{}', '{?}');
+
+/**
+ * Check a test's words for a step against the spec's, and return the slot names.
+ * The test must name every slot, once each, and match every other word exactly.
+ */
+export function checkStepText(step: StepSpec, index: number, text: string): string[] {
+	if (typeof text !== 'string') {
+		throw new SpecMismatchError(
+			`step ${index + 1} needs its words first: s.${METHOD_FOR[step.keyword]}('${wanted(step)}', ...), naming each {?}`
+		);
+	}
+	const { pattern, names } = parseStepText(text);
+	const bad = names.find((n) => !NAME.test(n));
+	const repeated = names.find((n, i) => names.indexOf(n) !== i);
+	const problem =
+		pattern !== step.pattern
+			? 'its words differ from the spec'
+			: bad !== undefined
+				? `{${bad}} is not a name (letters, digits, _ and $)`
+				: repeated !== undefined
+					? `{${repeated}} is used twice`
+					: undefined;
+	if (problem) {
+		throw new SpecMismatchError(
+			`step ${index + 1} is "${step.keyword} ${step.text}", but the test's text for it, '${text}', doesn't match: ${problem}.\n` +
+				`The test's text is the spec's step with a {name} for each value:\n  '${wanted(step)}'\n` +
+				`If the spec changed, review this step's code against its new words before updating them.`
+		);
+	}
+	return names;
+}
+
+/** Bind the step functions a test registers to the spec's steps, checking order and words. */
+export function bindSteps(steps: readonly StepSpec[], register: (s: Steps) => void): BoundStep[] {
+	const bound: BoundStep[] = [];
 	const make =
 		(method: Method) =>
-		(fn: StepFn): void => {
+		(text: string, fn: StepFn): void => {
 			const step = steps[bound.length];
 			if (!step) {
 				throw new SpecMismatchError(
@@ -126,7 +208,8 @@ export function bindSteps(steps: readonly StepSpec[], register: (s: Steps) => vo
 					`step ${bound.length + 1} is "${step.keyword} ${step.text}", so it needs s.${expected}(), not s.${method}()`
 				);
 			}
-			bound.push([step, fn]);
+			const names = checkStepText(step, bound.length, text);
+			bound.push({ step, fn, names });
 		};
 	register({ given: make('given'), when: make('when'), then: make('then'), and: make('and'), but: make('but') });
 	if (bound.length < steps.length) {
@@ -170,13 +253,31 @@ export function trackValues(values: readonly Value[], read: Set<number>): readon
 }
 
 /**
+ * The step's values by the test's names for its slots. Reading a name marks the values in its slot read.
+ */
+export function trackSlots(step: StepSpec, names: readonly string[], read: Set<number>): Slots<string> {
+	const slots: Record<string, Value> = {};
+	names.forEach((name, i) => {
+		const slot = step.slots[i];
+		Object.defineProperty(slots, name, {
+			enumerable: true,
+			get() {
+				for (const r of slot.reads) read.add(r);
+				return slot.value;
+			}
+		});
+	});
+	return slots;
+}
+
+/**
  * Run bound steps in order. A failure names the step and shows how far the scenario got.
  * Each step that runs adds its facts to `facts`, when given.
  */
-export async function runSteps(bound: Array<[StepSpec, StepFn]>, facts: StepFacts[] = []): Promise<void> {
+export async function runSteps(bound: BoundStep[], facts: StepFacts[] = []): Promise<void> {
 	let seenThen = false;
 	for (let i = 0; i < bound.length; i++) {
-		const [step, fn] = bound[i];
+		const { step, fn, names } = bound[i];
 		if (step.keyword === 'Then') seenThen = true;
 		const outcome = seenThen;
 		const read = new Set<number>();
@@ -197,7 +298,11 @@ export async function runSteps(bound: Array<[StepSpec, StepFn]>, facts: StepFact
 			fact.values_read = [...read].sort((a, b) => a - b);
 		};
 		try {
-			await fn({ keyword: step.keyword, text: step.text, values: trackValues(step.values, read) });
+			await fn(trackSlots(step, names, read), {
+				keyword: step.keyword,
+				text: step.text,
+				values: trackValues(step.values, read)
+			});
 			done();
 			// A lower count means the shared counter was reset mid-step (concurrent tests): unknown, so don't fail.
 			if (outcome && fact.assertions === 0) {
@@ -207,7 +312,7 @@ export async function runSteps(bound: Array<[StepSpec, StepFn]>, facts: StepFact
 			if (fact.assertions === null) done();
 			fact.outcome = 'failed';
 			const trail = bound
-				.map(([s], j) => `${j < i ? '  ok   ' : j === i ? '  FAIL ' : '       '}${s.keyword.toUpperCase()} ${s.text}`)
+				.map(({ step: s }, j) => `${j < i ? '  ok   ' : j === i ? '  FAIL ' : '       '}${s.keyword.toUpperCase()} ${s.text}`)
 				.join('\n');
 			if (err instanceof Error) {
 				// Keep the original error (and its stack and diff); lead with the step's own words.

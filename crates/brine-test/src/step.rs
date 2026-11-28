@@ -8,13 +8,44 @@ use std::fmt::Debug;
 
 pub struct Step {
     spec: &'static StepSpec,
+    /// The test's names for the step's slots, in order.
+    names: Vec<String>,
     assertions: Cell<usize>,
     read: RefCell<Vec<bool>>,
 }
 
+/// Which value an accessor reads: a `{name}` from the test's step text, or an index into
+/// [`Step::values`].
+#[derive(Debug, Clone, Copy)]
+pub enum Key<'k> {
+    Name(&'k str),
+    Index(usize),
+}
+
+impl<'k> From<&'k str> for Key<'k> {
+    fn from(n: &'k str) -> Self {
+        Key::Name(n)
+    }
+}
+
+impl From<usize> for Key<'_> {
+    fn from(i: usize) -> Self {
+        Key::Index(i)
+    }
+}
+
+impl std::fmt::Display for Key<'_> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Key::Name(n) => write!(f, "{{{n}}}"),
+            Key::Index(i) => write!(f, "value {i}"),
+        }
+    }
+}
+
 impl Step {
-    pub(crate) fn new(spec: &'static StepSpec) -> Step {
-        Step { spec, assertions: Cell::new(0), read: RefCell::new(vec![false; spec.values.len()]) }
+    pub(crate) fn new(spec: &'static StepSpec, names: Vec<String>) -> Step {
+        Step { spec, names, assertions: Cell::new(0), read: RefCell::new(vec![false; spec.values.len()]) }
     }
 
     pub(crate) fn assertions(&self) -> usize {
@@ -41,78 +72,103 @@ impl Step {
         self.spec.values
     }
 
-    /// Value `i` (from 0), whatever its type.
+    /// A value, whatever its type: by its `{name}` in the test's text, or by index (from 0).
+    /// A name reads every typed value in its slot (a table cell like `09:00, 10:00` holds two).
     #[track_caller]
-    pub fn value(&self, i: usize) -> Value {
-        match self.spec.values.get(i) {
-            Some(v) => {
-                self.read.borrow_mut()[i] = true;
-                *v
-            }
-            None => panic!(
-                "\"{} {}\" has {} value(s), so there is no value {i}: {:?}",
-                self.spec.keyword.as_str(),
-                self.spec.text,
-                self.spec.values.len(),
-                self.spec.values
-            ),
+    pub fn value<'k>(&self, key: impl Into<Key<'k>>) -> Value {
+        match key.into() {
+            Key::Index(i) => match self.spec.values.get(i) {
+                Some(v) => {
+                    self.read.borrow_mut()[i] = true;
+                    *v
+                }
+                None => panic!(
+                    "\"{} {}\" has {} value(s), so there is no value {i}: {:?}",
+                    self.spec.keyword.as_str(),
+                    self.spec.text,
+                    self.spec.values.len(),
+                    self.spec.values
+                ),
+            },
+            Key::Name(n) => match self.names.iter().position(|x| x == n) {
+                Some(k) => {
+                    let slot = &self.spec.slots[k];
+                    let mut read = self.read.borrow_mut();
+                    for &r in slot.reads {
+                        read[r] = true;
+                    }
+                    slot.value
+                }
+                None => panic!(
+                    "the test's text for \"{} {}\" has no {{{n}}} (it names: {})",
+                    self.spec.keyword.as_str(),
+                    self.spec.text,
+                    if self.names.is_empty() { "nothing".to_string() } else { self.names.iter().map(|x| format!("{{{x}}}")).collect::<Vec<_>>().join(", ") }
+                ),
+            },
         }
     }
 
     #[track_caller]
-    fn wrong(&self, i: usize, want: &str, v: Value) -> ! {
-        panic!("value {i} of \"{} {}\" is {}, not {want}: {v:?}", self.spec.keyword.as_str(), self.spec.text, spec::kind(&v))
+    fn wrong(&self, key: Key, want: &str, v: Value) -> ! {
+        panic!("{key} of \"{} {}\" is {}, not {want}: {v:?}", self.spec.keyword.as_str(), self.spec.text, spec::kind(&v))
     }
 
     /// A `"quoted"` string value.
     #[track_caller]
-    pub fn str(&self, i: usize) -> &'static str {
-        match self.value(i) {
+    pub fn str<'k>(&self, key: impl Into<Key<'k>>) -> &'static str {
+        let key = key.into();
+        match self.value(key) {
             Value::String(s) => s,
-            v => self.wrong(i, "a string", v),
+            v => self.wrong(key, "a string", v),
         }
     }
 
     /// A number value.
     #[track_caller]
-    pub fn num(&self, i: usize) -> f64 {
-        match self.value(i) {
+    pub fn num<'k>(&self, key: impl Into<Key<'k>>) -> f64 {
+        let key = key.into();
+        match self.value(key) {
             Value::Number(n) => n,
-            v => self.wrong(i, "a number", v),
+            v => self.wrong(key, "a number", v),
         }
     }
 
     /// A whole-number value.
     #[track_caller]
-    pub fn int(&self, i: usize) -> i64 {
-        let n = self.num(i);
-        spec::whole(n, || format!("value {i} of \"{} {}\"", self.spec.keyword.as_str(), self.spec.text))
+    pub fn int<'k>(&self, key: impl Into<Key<'k>>) -> i64 {
+        let key = key.into();
+        let n = self.num(key);
+        spec::whole(n, || format!("{key} of \"{} {}\"", self.spec.keyword.as_str(), self.spec.text))
     }
 
     /// A money value, in integer cents (`$22.50` is `2250`).
     #[track_caller]
-    pub fn money(&self, i: usize) -> i64 {
-        match self.value(i) {
+    pub fn money<'k>(&self, key: impl Into<Key<'k>>) -> i64 {
+        let key = key.into();
+        match self.value(key) {
             Value::Money(c) => c,
-            v => self.wrong(i, "money", v),
+            v => self.wrong(key, "money", v),
         }
     }
 
     /// A date value, as written (`2026-03-02`).
     #[track_caller]
-    pub fn date(&self, i: usize) -> &'static str {
-        match self.value(i) {
+    pub fn date<'k>(&self, key: impl Into<Key<'k>>) -> &'static str {
+        let key = key.into();
+        match self.value(key) {
             Value::Date(s) => s,
-            v => self.wrong(i, "a date", v),
+            v => self.wrong(key, "a date", v),
         }
     }
 
     /// A time value, as written (`15:30`).
     #[track_caller]
-    pub fn time(&self, i: usize) -> &'static str {
-        match self.value(i) {
+    pub fn time<'k>(&self, key: impl Into<Key<'k>>) -> &'static str {
+        let key = key.into();
+        match self.value(key) {
             Value::Time(s) => s,
-            v => self.wrong(i, "a time", v),
+            v => self.wrong(key, "a time", v),
         }
     }
 

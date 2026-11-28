@@ -19,6 +19,18 @@
             "type": "money",
             "value": 600
           }
+        ],
+        "pattern": "a cart with one {} item",
+        "slots": [
+          {
+            "value": {
+              "type": "money",
+              "value": 600
+            },
+            "reads": [
+              0
+            ]
+          }
         ]
       },
       {
@@ -28,6 +40,18 @@
           {
             "type": "money",
             "value": 600
+          }
+        ],
+        "pattern": "the total is {}",
+        "slots": [
+          {
+            "value": {
+              "type": "money",
+              "value": 600
+            },
+            "reads": [
+              0
+            ]
           }
         ]
       }
@@ -54,6 +78,18 @@
             "type": "money",
             "value": 600
           }
+        ],
+        "pattern": "a cart with two {} items",
+        "slots": [
+          {
+            "value": {
+              "type": "money",
+              "value": 600
+            },
+            "reads": [
+              0
+            ]
+          }
         ]
       },
       {
@@ -63,6 +99,18 @@
           {
             "type": "money",
             "value": 1200
+          }
+        ],
+        "pattern": "the total is {}",
+        "slots": [
+          {
+            "value": {
+              "type": "money",
+              "value": 1200
+            },
+            "reads": [
+              0
+            ]
           }
         ]
       }
@@ -87,12 +135,41 @@
             "type": "money",
             "value": 600
           }
+        ],
+        "pattern": "a cart with {} items at {}",
+        "slots": [
+          {
+            "value": {
+              "type": "string",
+              "value": "<n>"
+            },
+            "reads": []
+          },
+          {
+            "value": {
+              "type": "money",
+              "value": 600
+            },
+            "reads": [
+              0
+            ]
+          }
         ]
       },
       {
         "keyword": "Then",
         "text": "the total is <total>",
-        "values": []
+        "values": [],
+        "pattern": "the total is {}",
+        "slots": [
+          {
+            "value": {
+              "type": "string",
+              "value": "<total>"
+            },
+            "reads": []
+          }
+        ]
       }
     ],
     "rows": [
@@ -127,6 +204,27 @@
                 "type": "money",
                 "value": 600
               }
+            ],
+            "pattern": "a cart with {} items at {}",
+            "slots": [
+              {
+                "value": {
+                  "type": "number",
+                  "value": 1.0
+                },
+                "reads": [
+                  0
+                ]
+              },
+              {
+                "value": {
+                  "type": "money",
+                  "value": 600
+                },
+                "reads": [
+                  1
+                ]
+              }
             ]
           },
           {
@@ -136,6 +234,18 @@
               {
                 "type": "money",
                 "value": 600
+              }
+            ],
+            "pattern": "the total is {}",
+            "slots": [
+              {
+                "value": {
+                  "type": "money",
+                  "value": 600
+                },
+                "reads": [
+                  0
+                ]
               }
             ]
           }
@@ -172,6 +282,27 @@
                 "type": "money",
                 "value": 600
               }
+            ],
+            "pattern": "a cart with {} items at {}",
+            "slots": [
+              {
+                "value": {
+                  "type": "number",
+                  "value": 10.0
+                },
+                "reads": [
+                  0
+                ]
+              },
+              {
+                "value": {
+                  "type": "money",
+                  "value": 600
+                },
+                "reads": [
+                  1
+                ]
+              }
             ]
           },
           {
@@ -181,6 +312,18 @@
               {
                 "type": "money",
                 "value": 6000
+              }
+            ],
+            "pattern": "the total is {}",
+            "slots": [
+              {
+                "value": {
+                  "type": "money",
+                  "value": 6000
+                },
+                "reads": [
+                  0
+                ]
               }
             ]
           }

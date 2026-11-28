@@ -41,12 +41,15 @@ fn read(r: &mut Reading, _: &Step) {
 
 fn they_are(r: &mut Reading, s: &Step) {
     let actual: Vec<String> = r.read.iter().map(listed).collect();
-    s.assert_eq(actual, value_list(s.str(0)));
+    s.assert_eq(actual, value_list(s.str("values")));
 }
 
 /// The shared outline: `Given the step text <text>`, `When its values are read`, `Then they are <values>`.
 fn outline<'a>() -> Steps<'a, Reading> {
-    Steps::new(Reading::default()).given(|r, s| r.text = s.str(0).to_string()).when(read).then(they_are)
+    Steps::new(Reading::default())
+        .given("the step text {text}", |r, s| r.text = s.str("text").to_string())
+        .when("its values are read", read)
+        .then("they are {values}", they_are)
 }
 
 /// VAL-ORDER-001: Values of each kind, in order
@@ -80,12 +83,12 @@ fn val_quote_001() {
         &val::VAL_QUOTE_001,
         "3501",
         Steps::new(Reading::default())
-            .given(|r, s| {
+            .given("the step text after the colon: a parent named {name} pays {amount}", |r, s| {
                 // The text is the step's own words after the colon; its values are the step's, unused here.
                 let (_, after) = s.text().split_once(": ").expect("the step names its text after a colon");
                 r.text = after.to_string();
             })
-            .when(read)
-            .then(they_are),
+            .when("its values are read", read)
+            .then("they are {values}", they_are),
     );
 }

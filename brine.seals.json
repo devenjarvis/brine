@@ -2,7 +2,7 @@
   "version": 2,
   "files": {
     "crates/brine-core/tests/spec_values.rs": {
-      "sha256": "52e8ac92f8738a2b7656f1a34dfb45fccb550021374e5c0157bc6ae12d8fae6f",
+      "sha256": "fb811aeb2669481b5d62e5d2f4e7dd50a2769bbe5a89a5c7f829e4735a184f62",
       "examples": {
         "VAL-COMMA-001": "427e9889378c1178a018650483dc16016f7129fadf179f2ad9385584f6f9df23",
         "VAL-HYPHEN-001": "5d0ae490c9e41250e7173d5b3270c724a541b2c28a6087e7482a73b4dd48ebf8",

@@ -18,7 +18,7 @@ pub fn module_path(spec_path: &str) -> String {
     }
 }
 
-const KEYWORDS: &[&str] = &[
+pub(crate) const KEYWORDS: &[&str] = &[
     "as", "async", "await", "box", "break", "const", "continue", "crate", "do", "dyn", "else", "enum", "extern", "false",
     "final", "fn", "for", "gen", "if", "impl", "in", "let", "loop", "macro", "match", "mod", "move", "mut", "override",
     "priv", "pub", "ref", "return", "self", "static", "struct", "super", "trait", "true", "try", "type", "typeof",
@@ -52,7 +52,22 @@ fn value(v: &Value) -> String {
 
 fn step(s: &ResolvedStep) -> String {
     let values: Vec<String> = s.values.iter().map(value).collect();
-    format!("StepSpec {{ keyword: Keyword::{}, text: {}, values: &[{}] }}", s.keyword, lit(&s.text), values.join(", "))
+    let slots: Vec<String> = s
+        .slots
+        .iter()
+        .map(|x| {
+            let reads: Vec<String> = x.reads.iter().map(|i| i.to_string()).collect();
+            format!("SlotSpec {{ value: {}, reads: &[{}] }}", value(&x.value), reads.join(", "))
+        })
+        .collect();
+    format!(
+        "StepSpec {{ keyword: Keyword::{}, text: {}, values: &[{}], pattern: {}, slots: &[{}] }}",
+        s.keyword,
+        lit(&s.text),
+        values.join(", "),
+        lit(&s.pattern),
+        slots.join(", ")
+    )
 }
 
 fn example(r: &Resolved) -> String {
@@ -96,9 +111,9 @@ pub fn generate(spec_path: &str, prefix: &str, examples: &[Resolved]) -> String 
     ));
     out.push_str("// Money values are integer cents; dates and times are the strings written in the spec.\n");
     out.push_str(&format!("// Use it from a test with `include!(\"<path to>/{}\");`, then `{m}::<ID>`.\n\n", module_path(spec_path).rsplit('/').next().unwrap_or_default()));
-    out.push_str("#[allow(dead_code)]\n");
+    out.push_str("#[allow(dead_code, unused_imports)]\n");
     out.push_str(&format!("pub mod {m} {{\n"));
-    out.push_str(&format!("    use ::{SDK_CRATE}::spec::{{ExampleSpec, Keyword, RowSpec, RuleSpec, StepSpec, Value}};\n\n"));
+    out.push_str(&format!("    use ::{SDK_CRATE}::spec::{{ExampleSpec, Keyword, RowSpec, RuleSpec, SlotSpec, StepSpec, Value}};\n\n"));
     for r in examples {
         out.push_str(&example(r));
         out.push('\n');

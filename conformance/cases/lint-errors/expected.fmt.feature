@@ -5,7 +5,7 @@ Feature: Lint errors on purpose
   Rule: R1 A cart should hold items
     @SHOP-CART-001 @api
     Example: Hedging and no Then
-      Given an empty cart
+      Given an empty cart {fresh}
       When the shopper adds 1 item
 
     @SHOP-CART-001 @web

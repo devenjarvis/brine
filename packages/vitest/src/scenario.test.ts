@@ -22,12 +22,26 @@ const EX = {
 	title: 'Buying one thing',
 	layers: ['api'],
 	steps: [
-		{ keyword: 'When', text: 'a shopper buys 1 thing', values: [1] },
-		{ keyword: 'Then', text: 'the cart has 1 thing', values: [] }
+		{
+			keyword: 'When',
+			text: 'a shopper buys 1 thing',
+			values: [1],
+			pattern: 'a shopper buys {} thing',
+			slots: [{ value: 1, reads: [0] }]
+		},
+		{ keyword: 'Then', text: 'the cart has one thing', values: [], pattern: 'the cart has one thing', slots: [] }
 	],
 	rows: [
-		{ id: 'a', values: {}, steps: [{ keyword: 'Then', text: 'row a', values: [] }] },
-		{ id: 'b', values: {}, steps: [{ keyword: 'Then', text: 'row b', values: [] }] }
+		{
+			id: 'a',
+			values: { word: 'a' },
+			steps: [{ keyword: 'Then', text: 'row a', values: [], pattern: 'row {}', slots: [{ value: 'a', reads: [] }] }]
+		},
+		{
+			id: 'b',
+			values: { word: 'b' },
+			steps: [{ keyword: 'Then', text: 'row b', values: [], pattern: 'row {}', slots: [{ value: 'b', reads: [] }] }]
+		}
 	]
 } as const satisfies ExampleSpec;
 
@@ -41,8 +55,8 @@ describe('scenario with a pinned hash', () => {
 	it('names the test with the pinned hash and runs when it is current', async () => {
 		let ran = 0;
 		scenario(SINGLE, '85fe', (s) => {
-			s.when(() => ran++);
-			s.then(() => expect(++ran).toBe(2));
+			s.when('a shopper buys {n} thing', () => void ran++);
+			s.then('the cart has one thing', () => expect(++ran).toBe(2));
 		});
 		expect(registered.map((r) => r.name)).toEqual(['SHOP-001@85fe: Buying one thing']);
 		await registered[0].body();
@@ -52,8 +66,8 @@ describe('scenario with a pinned hash', () => {
 	it('keeps the pinned name and fails without running steps when the spec moved', async () => {
 		let ran = 0;
 		scenario(SINGLE, '0000', (s) => {
-			s.when(() => ran++);
-			s.then(() => ran++);
+			s.when('a shopper buys {n} thing', () => void ran++);
+			s.then('the cart has one thing', () => ran++);
 		});
 		expect(registered[0].name).toBe('SHOP-001@0000: Buying one thing');
 		const err = await registered[0].body().catch((e: unknown) => e);
@@ -65,7 +79,7 @@ describe('scenario with a pinned hash', () => {
 
 	it('applies the pin to every row', async () => {
 		scenario.rows(EX, '0000', (s, row) => {
-			s.then(() => void row);
+			s.then('row {word}', () => void row);
 		});
 		expect(registered.map((r) => r.name)).toEqual([
 			'SHOP-001a@0000: Buying one thing (row a)',
@@ -94,8 +108,8 @@ describe('results records', () => {
 
 	it('writes one record per case with the run, the root-relative file and step facts', async () => {
 		scenario(SINGLE, '85fe', (s) => {
-			s.when(({ values: [n] }) => void n);
-			s.then(() => expect(1).toBe(1));
+			s.when('a shopper buys {n} thing', ({ n }) => void n);
+			s.then('the cart has one thing', () => expect(1).toBe(1));
 		});
 		await registered[0].body();
 		const [only, ...rest] = records();
@@ -126,7 +140,7 @@ describe('results records', () => {
 
 	it('records a failing case, and every row as its own case', async () => {
 		scenario.rows(EX, '0000', (s) => {
-			s.then(() => expect(1).toBe(1));
+			s.then('row {word}', () => expect(1).toBe(1));
 		});
 		for (const r of registered) await r.body().catch(() => {});
 		const got = records().map(({ f, lines: [r] }) => [f, r.case, r.row, r.outcome, r.steps.length]);
@@ -141,8 +155,8 @@ describe('results records', () => {
 		const taken = `packages_vitest_src_scenario_test_ts--SHOP-777--${process.pid}-${threadId}`;
 		writeFileSync(join(dir, `${taken}.jsonl`), 'earlier\n');
 		scenario({ ...SINGLE, id: 'SHOP-777' }, '85fe', (s) => {
-			s.when(({ values: [n] }) => void n);
-			s.then(() => expect(1).toBe(1));
+			s.when('a shopper buys {n} thing', ({ n }) => void n);
+			s.then('the cart has one thing', () => expect(1).toBe(1));
 		});
 		await registered[registered.length - 1].body();
 		expect(readdirSync(dir).sort()).toEqual([`${taken}.2.jsonl`, `${taken}.jsonl`]);
@@ -152,8 +166,8 @@ describe('results records', () => {
 	it('writes nothing without BRINE_RESULTS_DIR', async () => {
 		vi.stubEnv('BRINE_RESULTS_DIR', '');
 		scenario(SINGLE, '85fe', (s) => {
-			s.when(() => {});
-			s.then(() => expect(1).toBe(1));
+			s.when('a shopper buys {n} thing', () => {});
+			s.then('the cart has one thing', () => expect(1).toBe(1));
 		});
 		await registered[0].body();
 		expect(readdirSync(dir)).toEqual([]);

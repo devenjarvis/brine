@@ -69,6 +69,73 @@ pub struct StepSpec {
     pub keyword: Keyword,
     pub text: &'static str,
     pub values: &'static [Value],
+    /// The step's words with `{}` for each slot; a test writes them with a name in each `{}`.
+    pub pattern: &'static str,
+    /// One per `{}` in `pattern`, in order.
+    pub slots: &'static [SlotSpec],
+}
+
+/// What a `{name}` in a test's step text reads.
+#[derive(Debug, Clone, Copy)]
+pub struct SlotSpec {
+    /// The typed value; for a placeholder, its row's cell (typed when the whole cell is one
+    /// value, else its text).
+    pub value: Value,
+    /// The indexes in `values` that this slot holds: reading the slot reads them.
+    pub reads: &'static [usize],
+}
+
+/// The `{}`-pattern of a test's step text, and the names in it.
+pub fn parse_step_text(text: &str) -> (String, Vec<String>) {
+    let mut pattern = String::new();
+    let mut names = vec![];
+    let mut rest = text;
+    while let Some(open) = rest.find('{') {
+        match rest[open + 1..].find(['{', '}']) {
+            Some(close) if rest.as_bytes()[open + 1 + close] == b'}' => {
+                pattern.push_str(&rest[..open]);
+                pattern.push_str("{}");
+                names.push(rest[open + 1..open + 1 + close].to_string());
+                rest = &rest[open + 2 + close..];
+            }
+            _ => {
+                pattern.push_str(&rest[..=open]);
+                rest = &rest[open + 1..];
+            }
+        }
+    }
+    pattern.push_str(rest);
+    (pattern, names)
+}
+
+fn is_name(n: &str) -> bool {
+    let mut c = n.chars();
+    c.next().is_some_and(|f| f.is_ascii_alphabetic() || f == '_') && c.all(|x| x.is_ascii_alphanumeric() || x == '_')
+}
+
+/// Check a test's words for a step against the spec's, and return the slot names: the test
+/// must name every slot, once each, and match every other word exactly.
+pub fn check_step_text(step: &StepSpec, index: usize, text: &str) -> Result<Vec<String>, String> {
+    let (pattern, names) = parse_step_text(text);
+    let problem = if pattern != step.pattern {
+        Some("its words differ from the spec".to_string())
+    } else if let Some(bad) = names.iter().find(|n| !is_name(n)) {
+        Some(format!("{{{bad}}} is not a name (letters, digits and _)"))
+    } else {
+        names.iter().enumerate().find(|(i, n)| names[..*i].contains(n)).map(|(_, n)| format!("{{{n}}} is used twice"))
+    };
+    match problem {
+        None => Ok(names),
+        Some(p) => Err(format!(
+            "SpecMismatch: step {} is \"{} {}\", but the test's text for it, {text:?}, doesn't match: {p}.\n\
+             The test's text is the spec's step with a {{name}} for each value:\n  {:?}\n\
+             If the spec changed, review this step's code against its new words before updating them.",
+            index + 1,
+            step.keyword.as_str(),
+            step.text,
+            step.pattern.replace("{}", "{?}")
+        )),
+    }
 }
 
 #[derive(Debug, Clone, Copy)]

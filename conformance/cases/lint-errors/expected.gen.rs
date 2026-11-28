@@ -2,22 +2,22 @@
 // Money values are integer cents; dates and times are the strings written in the spec.
 // Use it from a test with `include!("<path to>/input.gen.rs");`, then `shop::<ID>`.
 
-#[allow(dead_code)]
+#[allow(dead_code, unused_imports)]
 pub mod shop {
-    use ::brine_test::spec::{ExampleSpec, Keyword, RowSpec, RuleSpec, StepSpec, Value};
+    use ::brine_test::spec::{ExampleSpec, Keyword, RowSpec, RuleSpec, SlotSpec, StepSpec, Value};
 
     /// SHOP-CART-001: Hedging and no Then
     pub const SHOP_CART_001: ExampleSpec = ExampleSpec {
         id: "SHOP-CART-001",
-        hash: "aca9",
+        hash: "ee14",
         feature: "SHOP",
         spec: "input.feature",
         rule: RuleSpec { id: "R1", text: "A cart should hold items" },
         title: "Hedging and no Then",
         layers: &["api"],
         steps: &[
-            StepSpec { keyword: Keyword::Given, text: "an empty cart", values: &[] },
-            StepSpec { keyword: Keyword::When, text: "the shopper adds 1 item", values: &[Value::Number(1.0)] },
+            StepSpec { keyword: Keyword::Given, text: "an empty cart {fresh}", values: &[], pattern: "an empty cart {fresh}", slots: &[] },
+            StepSpec { keyword: Keyword::When, text: "the shopper adds 1 item", values: &[Value::Number(1.0)], pattern: "the shopper adds {} item", slots: &[SlotSpec { value: Value::Number(1.0), reads: &[0] }] },
         ],
         rows: None,
     };
@@ -32,8 +32,8 @@ pub mod shop {
         title: "Duplicate ID and unknown layer",
         layers: &["web"],
         steps: &[
-            StepSpec { keyword: Keyword::Given, text: "an empty cart", values: &[] },
-            StepSpec { keyword: Keyword::Then, text: "the cart has <count> items", values: &[] },
+            StepSpec { keyword: Keyword::Given, text: "an empty cart", values: &[], pattern: "an empty cart", slots: &[] },
+            StepSpec { keyword: Keyword::Then, text: "the cart has <count> items", values: &[], pattern: "the cart has {} items", slots: &[SlotSpec { value: Value::String("<count>"), reads: &[] }] },
         ],
         rows: None,
     };
@@ -48,16 +48,16 @@ pub mod shop {
         title: "Bad table",
         layers: &["unit"],
         steps: &[
-            StepSpec { keyword: Keyword::Given, text: "a cart with <items> items", values: &[] },
-            StepSpec { keyword: Keyword::Then, text: "the total is <total>", values: &[] },
+            StepSpec { keyword: Keyword::Given, text: "a cart with <items> items", values: &[], pattern: "a cart with {} items", slots: &[SlotSpec { value: Value::String("<items>"), reads: &[] }] },
+            StepSpec { keyword: Keyword::Then, text: "the total is <total>", values: &[], pattern: "the total is {}", slots: &[SlotSpec { value: Value::String("<total>"), reads: &[] }] },
         ],
         rows: Some(&[
             RowSpec {
                 id: "A",
                 values: &[("items", Value::Number(1.0)), ("total", Value::Money(600)), ("spare", Value::String("x"))],
                 steps: &[
-                    StepSpec { keyword: Keyword::Given, text: "a cart with 1 items", values: &[Value::Number(1.0)] },
-                    StepSpec { keyword: Keyword::Then, text: "the total is $6", values: &[Value::Money(600)] },
+                    StepSpec { keyword: Keyword::Given, text: "a cart with 1 items", values: &[Value::Number(1.0)], pattern: "a cart with {} items", slots: &[SlotSpec { value: Value::Number(1.0), reads: &[0] }] },
+                    StepSpec { keyword: Keyword::Then, text: "the total is $6", values: &[Value::Money(600)], pattern: "the total is {}", slots: &[SlotSpec { value: Value::Money(600), reads: &[0] }] },
                 ],
             },
         ]),

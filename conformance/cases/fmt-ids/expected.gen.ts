@@ -12,8 +12,8 @@ export const SHOP_TOTAL_007 = {
 	title: "One item",
 	layers: ["unit"],
 	steps: [
-		{"keyword":"Given","text":"a cart with one $6 item","values":[600]},
-		{"keyword":"Then","text":"the total is $6.00","values":[600]},
+		{"keyword":"Given","text":"a cart with one $6 item","values":[600],"pattern":"a cart with one {} item","slots":[{"value":600,"reads":[0]}]},
+		{"keyword":"Then","text":"the total is $6.00","values":[600],"pattern":"the total is {}","slots":[{"value":600,"reads":[0]}]},
 	]
 } as const satisfies ExampleSpec;
 
@@ -27,8 +27,8 @@ export const SHOP_008 = {
 	title: "Two items",
 	layers: ["unit"],
 	steps: [
-		{"keyword":"Given","text":"a cart with two $6 items","values":[600]},
-		{"keyword":"Then","text":"the total is $12.00","values":[1200]},
+		{"keyword":"Given","text":"a cart with two $6 items","values":[600],"pattern":"a cart with two {} items","slots":[{"value":600,"reads":[0]}]},
+		{"keyword":"Then","text":"the total is $12.00","values":[1200],"pattern":"the total is {}","slots":[{"value":1200,"reads":[0]}]},
 	]
 } as const satisfies ExampleSpec;
 
@@ -42,12 +42,12 @@ export const SHOP_009 = {
 	title: "Many items",
 	layers: [],
 	steps: [
-		{"keyword":"Given","text":"a cart with <n> items at $6","values":[600]},
-		{"keyword":"Then","text":"the total is <total>","values":[]},
+		{"keyword":"Given","text":"a cart with <n> items at $6","values":[600],"pattern":"a cart with {} items at {}","slots":[{"value":"<n>","reads":[]},{"value":600,"reads":[0]}]},
+		{"keyword":"Then","text":"the total is <total>","values":[],"pattern":"the total is {}","slots":[{"value":"<total>","reads":[]}]},
 	],
 	rows: [
-		{ id: "a", values: {"n":1,"total":600}, steps: [{"keyword":"Given","text":"a cart with 1 items at $6","values":[1,600]},{"keyword":"Then","text":"the total is $6.00","values":[600]}] },
-		{ id: "b", values: {"n":10,"total":6000}, steps: [{"keyword":"Given","text":"a cart with 10 items at $6","values":[10,600]},{"keyword":"Then","text":"the total is $60.00","values":[6000]}] },
+		{ id: "a", values: {"n":1,"total":600}, steps: [{"keyword":"Given","text":"a cart with 1 items at $6","values":[1,600],"pattern":"a cart with {} items at {}","slots":[{"value":1,"reads":[0]},{"value":600,"reads":[1]}]},{"keyword":"Then","text":"the total is $6.00","values":[600],"pattern":"the total is {}","slots":[{"value":600,"reads":[0]}]}] },
+		{ id: "b", values: {"n":10,"total":6000}, steps: [{"keyword":"Given","text":"a cart with 10 items at $6","values":[10,600],"pattern":"a cart with {} items at {}","slots":[{"value":10,"reads":[0]},{"value":600,"reads":[1]}]},{"keyword":"Then","text":"the total is $60.00","values":[6000],"pattern":"the total is {}","slots":[{"value":6000,"reads":[0]}]}] },
 	]
 } as const satisfies ExampleSpec;
 

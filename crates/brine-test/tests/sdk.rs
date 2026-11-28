@@ -14,6 +14,18 @@ use booking::pick::{PICK_LEAD_001, PICK_SEAT_001, PICK_SEAT_002};
 use brine_test::{Runner, Steps, Value};
 use std::panic::{catch_unwind, AssertUnwindSafe};
 
+// PICK-SEAT-001's steps, as a test writes them.
+const GIVEN: &str = "the {time} slot tomorrow has {seats} seats and {active} active booking";
+const WHEN: &str = "a parent books the {time} slot tomorrow";
+const THEN: &str = "the booking is pending";
+const AND: &str = "the {time} slot tomorrow has {left} seats left";
+// PICK-LEAD-001's.
+const LEAD_GIVEN: &str = "pickup hours on Mondays from {open} to {close} with {minutes}-minute slots";
+const LEAD_AND_1: &str = "a lead time of {hours} hours";
+const LEAD_AND_2: &str = "troop time now is {now} on {date}";
+const LEAD_WHEN: &str = "the slots for {date} are listed";
+const LEAD_THEN: &str = "the {slot} slot is {bookable}";
+
 #[derive(Default)]
 struct Slot {
     seats: i64,
@@ -23,16 +35,16 @@ struct Slot {
 
 fn seat_steps<'a>() -> Steps<'a, Slot> {
     Steps::new(Slot::default())
-        .given(|w, s| {
-            w.seats = s.int(1);
-            w.active = s.int(2);
+        .given(GIVEN, |w, s| {
+            w.seats = s.int("seats");
+            w.active = s.int("active");
         })
-        .when(|w, _| {
+        .when(WHEN, |w, _| {
             w.status = if w.active < w.seats { "pending" } else { "refused" };
             w.active += 1;
         })
-        .then(|w, s| s.assert_eq(w.status, "pending"))
-        .and(|w, s| s.assert_eq(w.seats - w.active, s.int(1)))
+        .then(THEN, |w, s| s.assert_eq(w.status, "pending"))
+        .and(AND, |w, s| s.assert_eq(w.seats - w.active, s.int("left")))
 }
 
 fn runner() -> Runner {
@@ -68,22 +80,22 @@ fn a_stale_pin_fails_and_keeps_the_pin_in_the_name() {
 
 #[test]
 fn steps_must_match_the_spec_in_order() {
-    let wrong = Steps::new(()).given(|_, _| {}).then(|_, _| {});
+    let wrong = Steps::new(()).given(GIVEN, |_, _| {}).then(THEN, |_, _| {});
     let r = runner().run(&PICK_SEAT_001, "6a8a", wrong);
     assert!(error(&r).contains("step 2 is \"When a parent books the 10:00 slot tomorrow\", so it needs .when(), not .then()"), "{r:?}");
 
-    let short = Steps::new(()).given(|_, _| {}).when(|_, _| {});
+    let short = Steps::new(()).given(GIVEN, |_, _| {}).when(WHEN, |_, _| {});
     let r = runner().run(&PICK_SEAT_001, "6a8a", short);
     assert!(error(&r).contains("2 step(s) have no code yet") && error(&r).contains("And the 10:00 slot tomorrow has 0 seats left"), "{r:?}");
 
-    let long = seat_steps().and(|_, s| s.assert(true, "x"));
+    let long = seat_steps().and(AND, |_, s| s.assert(true, "x"));
     let r = runner().run(&PICK_SEAT_001, "6a8a", long);
     assert!(error(&r).contains(".and() has no matching step"), "{r:?}");
 }
 
 #[test]
 fn an_outcome_step_must_assert() {
-    let lazy = Steps::new(()).given(|_, _| {}).when(|_, _| {}).then(|_, _| {}).and(|_, s| s.assert(true, "x"));
+    let lazy = Steps::new(()).given(GIVEN, |_, _| {}).when(WHEN, |_, _| {}).then(THEN, |_, _| {}).and(AND, |_, s| s.assert(true, "x"));
     let r = runner().run(&PICK_SEAT_001, "6a8a", lazy);
     let e = error(&r);
     assert!(e.starts_with("THEN the booking is pending\n"), "{e}");
@@ -94,10 +106,10 @@ fn an_outcome_step_must_assert() {
 #[test]
 fn a_failing_assertion_names_its_step() {
     let steps = Steps::new(Slot::default())
-        .given(|w, s| w.seats = s.int(1))
-        .when(|_, _| {})
-        .then(|_, s| s.assert_eq("refused", "pending"))
-        .and(|_, s| s.assert(true, "x"));
+        .given(GIVEN, |w, s| w.seats = s.int(1))
+        .when(WHEN, |_, _| {})
+        .then(THEN, |_, s| s.assert_eq("refused", "pending"))
+        .and(AND, |_, s| s.assert(true, "x"));
     let r = runner().run(&PICK_SEAT_001, "6a8a", steps);
     let e = error(&r);
     assert!(e.starts_with("THEN the booking is pending\nassertion `left == right` failed"), "{e}");
@@ -108,13 +120,13 @@ fn step_facts_record_assertions_and_values_read() {
     // The And step's 0 is never read: the test hardcodes it. That is a fact for the gate
     // (`require_values_read`), not a test failure.
     let hardcoded = Steps::new(Slot::default())
-        .given(|w, s| {
+        .given(GIVEN, |w, s| {
             w.seats = s.int(1);
             w.active = s.int(2);
         })
-        .when(|w, _| w.active += 1)
-        .then(|_, s| s.assert(true, "pending"))
-        .and(|w, s| {
+        .when(WHEN, |w, _| w.active += 1)
+        .then(THEN, |_, s| s.assert(true, "pending"))
+        .and(AND, |w, s| {
             s.assert_eq(w.seats - w.active, 0);
             s.assert(true, "twice");
         });
@@ -131,26 +143,26 @@ fn step_facts_record_assertions_and_values_read() {
 
     // Reading them all leaves nothing unread; s.values() reads every value.
     let honest = Steps::new(Slot::default())
-        .given(|w, s| {
+        .given(GIVEN, |w, s| {
             w.seats = s.int(1);
             w.active = s.int(2);
         })
-        .when(|w, _| w.active += 1)
-        .then(|_, s| s.assert(true, "pending"))
-        .and(|w, s| {
+        .when(WHEN, |w, _| w.active += 1)
+        .then(THEN, |_, s| s.assert(true, "pending"))
+        .and(AND, |w, s| {
             let _slot = s.time(0);
             s.assert_eq(w.seats - w.active, s.int(1))
         });
     assert_eq!(runner().run(&PICK_SEAT_001, "6a8a", honest).unread(), vec![]);
     let all = Steps::new(())
-        .given(|_, _| {})
-        .when(|_, _| {})
-        .then(|_, s| s.assert(true, "x"))
-        .and(|_, s| s.assert(s.values().len() == 2, "two values"));
+        .given(GIVEN, |_, _| {})
+        .when(WHEN, |_, _| {})
+        .then(THEN, |_, s| s.assert(true, "x"))
+        .and(AND, |_, s| s.assert(s.values().len() == 2, "two values"));
     assert_eq!(runner().run(&PICK_SEAT_001, "6a8a", all).unread(), vec![]);
 
     // A failing step is the last one reported.
-    let failing = Steps::new(()).given(|_, _| {}).when(|_, _| panic!("boom")).then(|_, _| {}).and(|_, _| {});
+    let failing = Steps::new(()).given(GIVEN, |_, _| {}).when(WHEN, |_, _| panic!("boom")).then(THEN, |_, _| {}).and(AND, |_, _| {});
     let r = runner().run(&PICK_SEAT_001, "6a8a", failing);
     assert_eq!(r.steps.iter().map(|s| s.passed).collect::<Vec<_>>(), vec![true, false]);
 }
@@ -158,12 +170,12 @@ fn step_facts_record_assertions_and_values_read() {
 #[test]
 fn wrong_value_types_say_what_they_are() {
     let steps = Steps::new(())
-        .given(|_, s| {
+        .given(GIVEN, |_, s| {
             s.str(0);
         })
-        .when(|_, _| {})
-        .then(|_, s| s.assert(true, "x"))
-        .and(|_, s| s.assert(true, "x"));
+        .when(WHEN, |_, _| {})
+        .then(THEN, |_, s| s.assert(true, "x"))
+        .and(AND, |_, s| s.assert(true, "x"));
     let r = runner().run(&PICK_SEAT_001, "6a8a", steps);
     assert!(error(&r).contains("value 0 of \"Given the 10:00 slot tomorrow has 2 seats and 1 active booking\" is a time, not a string"), "{r:?}");
 }
@@ -175,11 +187,11 @@ fn rows_run_every_row_and_name_each_case() {
         "07b5",
         |row| {
             Steps::new(())
-                .given(|_, _| {})
-                .and(|_, _| {})
-                .and(|_, _| {})
-                .when(|_, _| {})
-                .then(move |_, s| s.assert_eq(row.str("bookable"), if row.id == "b" { "nope" } else { row.str("bookable") }))
+                .given(LEAD_GIVEN, |_, _| {})
+                .and(LEAD_AND_1, |_, _| {})
+                .and(LEAD_AND_2, |_, _| {})
+                .when(LEAD_WHEN, |_, _| {})
+                .then(LEAD_THEN, move |_, s| s.assert_eq(row.str("bookable"), if row.id == "b" { "nope" } else { row.str("bookable") }))
         },
     );
     let names: Vec<&str> = rs.iter().map(|r| r.name.as_str()).collect();
@@ -197,7 +209,7 @@ fn rows_run_every_row_and_name_each_case() {
 
     // scenario_rows panics with every failing row.
     let p = catch_unwind(AssertUnwindSafe(|| {
-        runner().scenario_rows(&PICK_LEAD_001, "07b5", |_| Steps::new(()).given(|_, _| {}).and(|_, _| {}).and(|_, _| {}).when(|_, _| {}).then(|_, _| {}))
+        runner().scenario_rows(&PICK_LEAD_001, "07b5", |_| Steps::new(()).given(LEAD_GIVEN, |_, _| {}).and(LEAD_AND_1, |_, _| {}).and(LEAD_AND_2, |_, _| {}).when(LEAD_WHEN, |_, _| {}).then(LEAD_THEN, |_, _| {}))
     }))
     .unwrap_err();
     let msg = p.downcast_ref::<String>().unwrap();
@@ -263,4 +275,62 @@ fn rows_report_the_callers_file_too() {
         assert!(text.contains("\"file\":\"crates/brine-test/tests/sdk.rs\""), "{text}");
     }
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn step_text_must_match_the_spec() {
+    let reworded = Steps::new(()).given("the {time} slot today has {seats} seats and {active} active booking", |_, _| {});
+    let r = runner().run(&PICK_SEAT_001, "6a8a", reworded);
+    let e = error(&r);
+    assert!(e.starts_with("SpecMismatch: step 1 is \"Given the 10:00 slot tomorrow has 2 seats and 1 active booking\""), "{e}");
+    assert!(e.contains("its words differ from the spec"), "{e}");
+    assert!(e.contains("\"the {?} slot tomorrow has {?} seats and {?} active booking\""), "{e}");
+
+    // Every value is named: the spec's literal where a value goes does not match.
+    let literal = Steps::new(()).given("the 10:00 slot tomorrow has 2 seats and 1 active booking", |_, _| {});
+    assert!(error(&runner().run(&PICK_SEAT_001, "6a8a", literal)).contains("words differ"));
+
+    let twice = Steps::new(()).given("the {t} slot tomorrow has {t} seats and {active} active booking", |_, _| {});
+    assert!(error(&runner().run(&PICK_SEAT_001, "6a8a", twice)).contains("{t} is used twice"));
+
+    let not_a_name = Steps::new(()).given("the {a b} slot tomorrow has {seats} seats and {active} active booking", |_, _| {});
+    assert!(error(&runner().run(&PICK_SEAT_001, "6a8a", not_a_name)).contains("{a b} is not a name"));
+}
+
+#[test]
+fn values_by_name_read_their_slot() {
+    let steps = Steps::new(())
+        .given(GIVEN, |_, s| assert_eq!((s.time("time"), s.int("seats")), ("10:00", 2)))
+        .when(WHEN, |_, _| {})
+        .then(THEN, |_, s| s.assert(true, "x"))
+        .and(AND, |_, s| s.assert_eq(s.int("left"), 0));
+    let r = runner().run(&PICK_SEAT_001, "6a8a", steps);
+    assert!(r.error.is_none(), "{r:?}");
+    assert_eq!(r.steps.iter().map(|s| s.values_read.clone()).collect::<Vec<_>>(), vec![vec![0, 1], vec![], vec![], vec![1]]);
+
+    let unknown = Steps::new(())
+        .given(GIVEN, |_, s| {
+            s.int("boxes");
+        })
+        .when(WHEN, |_, _| {})
+        .then(THEN, |_, s| s.assert(true, "x"))
+        .and(AND, |_, s| s.assert(true, "x"));
+    let e = error(&runner().run(&PICK_SEAT_001, "6a8a", unknown)).to_string();
+    assert!(e.contains("has no {boxes} (it names: {time}, {seats}, {active})"), "{e}");
+}
+
+#[test]
+fn an_outline_placeholder_is_a_slot_holding_the_rows_cell() {
+    let rs = runner().run_rows(&PICK_LEAD_001, "07b5", |row| {
+        Steps::new(())
+            .given(LEAD_GIVEN, |_, s| assert_eq!(s.int("minutes"), 60))
+            .and(LEAD_AND_1, |_, _| {})
+            .and(LEAD_AND_2, move |_, s| assert_eq!(s.time("now"), row.str("now")))
+            .when(LEAD_WHEN, |_, _| {})
+            // `bookable` is a bare word, not a typed value: it reads as text and holds no values.
+            .then(LEAD_THEN, move |_, s| s.assert_eq(s.str("bookable"), row.str("bookable")))
+    });
+    assert!(rs.iter().all(|r| r.error.is_none()), "{rs:?}");
+    assert_eq!(rs[0].steps[4].values_read, Vec::<usize>::new());
+    assert_eq!(rs[0].steps[2].values_read, vec![0]);
 }

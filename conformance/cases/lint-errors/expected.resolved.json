@@ -1,7 +1,7 @@
 [
   {
     "id": "SHOP-CART-001",
-    "hash": "aca9",
+    "hash": "ee14",
     "feature": "SHOP",
     "spec_path": "input.feature",
     "rule_id": "R1",
@@ -13,8 +13,10 @@
     "steps": [
       {
         "keyword": "Given",
-        "text": "an empty cart",
-        "values": []
+        "text": "an empty cart {fresh}",
+        "values": [],
+        "pattern": "an empty cart {fresh}",
+        "slots": []
       },
       {
         "keyword": "When",
@@ -23,6 +25,18 @@
           {
             "type": "number",
             "value": 1.0
+          }
+        ],
+        "pattern": "the shopper adds {} item",
+        "slots": [
+          {
+            "value": {
+              "type": "number",
+              "value": 1.0
+            },
+            "reads": [
+              0
+            ]
           }
         ]
       }
@@ -44,12 +58,24 @@
       {
         "keyword": "Given",
         "text": "an empty cart",
-        "values": []
+        "values": [],
+        "pattern": "an empty cart",
+        "slots": []
       },
       {
         "keyword": "Then",
         "text": "the cart has <count> items",
-        "values": []
+        "values": [],
+        "pattern": "the cart has {} items",
+        "slots": [
+          {
+            "value": {
+              "type": "string",
+              "value": "<count>"
+            },
+            "reads": []
+          }
+        ]
       }
     ],
     "rows": null
@@ -69,12 +95,32 @@
       {
         "keyword": "Given",
         "text": "a cart with <items> items",
-        "values": []
+        "values": [],
+        "pattern": "a cart with {} items",
+        "slots": [
+          {
+            "value": {
+              "type": "string",
+              "value": "<items>"
+            },
+            "reads": []
+          }
+        ]
       },
       {
         "keyword": "Then",
         "text": "the total is <total>",
-        "values": []
+        "values": [],
+        "pattern": "the total is {}",
+        "slots": [
+          {
+            "value": {
+              "type": "string",
+              "value": "<total>"
+            },
+            "reads": []
+          }
+        ]
       }
     ],
     "rows": [
@@ -112,6 +158,18 @@
                 "type": "number",
                 "value": 1.0
               }
+            ],
+            "pattern": "a cart with {} items",
+            "slots": [
+              {
+                "value": {
+                  "type": "number",
+                  "value": 1.0
+                },
+                "reads": [
+                  0
+                ]
+              }
             ]
           },
           {
@@ -121,6 +179,18 @@
               {
                 "type": "money",
                 "value": 600
+              }
+            ],
+            "pattern": "the total is {}",
+            "slots": [
+              {
+                "value": {
+                  "type": "money",
+                  "value": 600
+                },
+                "reads": [
+                  0
+                ]
               }
             ]
           }
