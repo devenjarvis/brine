@@ -1,6 +1,7 @@
 //! `brine scaffold`: a test skeleton for one example, using the SDK. The
 //! tester fills in each step body; the steps, names and hash come from the spec.
 
+use crate::gen_go;
 use crate::gen_rust;
 use crate::gen_ts::{const_name, module_path, SDK_PACKAGE};
 use crate::resolve::{pieces, Piece, Resolved};
@@ -126,10 +127,13 @@ fn rust_accessor(v: &Value) -> &'static str {
     }
 }
 
-/// A skeleton in the language `out_path` implies: Rust for `.rs`, else TypeScript.
+/// A skeleton in the language `out_path` implies: Rust for `.rs`, Go for `.go` (see
+/// [`scaffold_go`] to name the Go module and package), else TypeScript.
 pub fn scaffold(r: &Resolved, out_path: &str, with_imports: bool) -> Result<String, String> {
     if out_path.ends_with(".rs") {
         scaffold_rust(r, out_path, with_imports)
+    } else if out_path.ends_with(".go") {
+        scaffold_go(r, out_path, with_imports, &GoContext::default())
     } else {
         scaffold_ts(r, out_path, with_imports)
     }
@@ -183,6 +187,125 @@ pub fn scaffold_rust(r: &Resolved, out_path: &str, with_imports: bool) -> Result
     } else {
         s.push_str("    );\n}\n");
     }
+    Ok(s)
+}
+
+/// The Go module a test file is in (its nearest `go.mod`) and the package it declares.
+#[derive(Debug, Clone, Default)]
+pub struct GoContext {
+    /// The `module` path of the nearest `go.mod` at or above the test's directory, and that
+    /// directory (root-relative, `""` for the root). `None` when there is none.
+    pub module: Option<(String, String)>,
+    /// The test file's package; `None` to name it after its directory.
+    pub package: Option<String>,
+}
+
+fn parent_dir(path: &str) -> &str {
+    path.rsplit_once('/').map(|(d, _)| d).unwrap_or("")
+}
+
+/// The import path of the package `brine gen go` writes for `spec_path`, from inside `module`:
+/// `None` when the spec's directory is outside the module.
+fn go_import_path(module: &(String, String), spec_path: &str) -> Option<String> {
+    let (path, dir) = module;
+    let spec_dir = parent_dir(spec_path);
+    if dir.is_empty() {
+        return Some(if spec_dir.is_empty() { path.clone() } else { format!("{path}/{spec_dir}") });
+    }
+    if spec_dir == dir {
+        return Some(path.clone());
+    }
+    spec_dir.strip_prefix(&format!("{dir}/")).map(|rest| format!("{path}/{rest}"))
+}
+
+/// The Go accessor that reads a slot holding `v`.
+fn go_accessor(v: &Value) -> &'static str {
+    match v {
+        Value::String(_) => "Str",
+        Value::Time(_) => "Time",
+        Value::Date(_) => "Date",
+        Value::Money(_) => "Money",
+        Value::Number(n) if n.fract() == 0.0 => "Int",
+        Value::Number(_) => "Num",
+    }
+}
+
+/// A `func TestPICK_SEAT_001(t *testing.T)` using the Go SDK. With `with_imports`, the file's
+/// `package` clause and imports come first.
+pub fn scaffold_go(r: &Resolved, out_path: &str, with_imports: bool, go: &GoContext) -> Result<String, String> {
+    let steps = first_steps(r)?;
+    let sdk = gen_go::SDK_PACKAGE;
+    let same_package = parent_dir(out_path) == parent_dir(&r.spec_path);
+    let spec_package = gen_go::package_name(&r.spec_path);
+    let name = if same_package { const_name(&r.id) } else { format!("{spec_package}.{}", const_name(&r.id)) };
+    let mut s = String::new();
+    if with_imports {
+        let package = match &go.package {
+            Some(p) => p.clone(),
+            None if same_package => spec_package.clone(),
+            None => gen_go::package_ident(parent_dir(out_path).rsplit('/').next().unwrap_or("")),
+        };
+        s.push_str(&format!("package {package}\n\n"));
+        let mut imports = vec![format!("\t\"{}\"\n", gen_go::SDK_MODULE)];
+        let mut note = None;
+        if !same_package {
+            match go.module.as_ref().and_then(|m| go_import_path(m, &r.spec_path)) {
+                Some(p) => imports.push(format!("\t\"{p}\"\n")),
+                None => {
+                    note = Some(format!(
+                        "// Import the package `brine gen go` writes for {}: its directory must be in this test's Go module.\n",
+                        r.spec_path
+                    ))
+                }
+            }
+        }
+        imports.sort();
+        s.push_str("import (\n\t\"testing\"\n\n");
+        s.push_str(&imports.concat());
+        s.push_str(")\n\n");
+        if let Some(n) = note {
+            s.push_str(&n);
+            s.push('\n');
+        }
+    }
+    let func_ty = format!("func(s *{sdk}.Step)");
+    s.push_str(&format!("// {}: {}\nfunc Test{}(t *testing.T) {{\n", r.id, r.title, const_name(&r.id)));
+    let indent = if r.rows.is_some() {
+        s.push_str(&format!("\t{sdk}.ScenarioRows(t, {name}, {}, func(row *{sdk}.RowSpec) *{sdk}.Steps {{\n", gen_go::lit(&r.hash)));
+        s.push_str("\t\t// row.ID, row.Get(\"column\"), row.Str/Int/Num/Money(\"column\"): the row's typed cells\n");
+        s.push_str(&format!("\t\treturn {sdk}.NewSteps().\n"));
+        "\t\t\t"
+    } else {
+        s.push_str(&format!("\t{sdk}.Scenario(t, {name}, {}, {sdk}.NewSteps().\n", gen_go::lit(&r.hash)));
+        "\t\t"
+    };
+    for (i, step) in steps.iter().enumerate() {
+        let names = slot_names(&r.steps[i].text);
+        let text = step_text(&step.pattern, &names);
+        let m = method(step.keyword);
+        let m = format!("{}{}", m[..1].to_uppercase(), &m[1..]);
+        s.push_str(&format!("{indent}{m}({}, {func_ty} {{\n", gen_go::lit(&text)));
+        if !names.is_empty() {
+            let reads: Vec<String> = names
+                .iter()
+                .zip(&step.slots)
+                .map(|(n, slot)| format!("s.{}({})", go_accessor(&slot.value), gen_go::lit(n)))
+                .collect();
+            s.push_str(&format!("{indent}\t// {}\n", reads.join(", ")));
+        }
+        s.push_str(&format!("{indent}\tpanic(\"not written yet\")\n"));
+        let last = i + 1 == steps.len();
+        let close = match (last, r.rows.is_some()) {
+            (false, _) => "}).",
+            (true, true) => "})",
+            (true, false) => "}))",
+        };
+        s.push_str(&format!("{indent}{close}\n"));
+    }
+    if r.rows.is_some() {
+        s.push_str("\t})\n");
+    }
+    s.push_str("}\n");
     Ok(s)
 }
 
@@ -263,5 +386,17 @@ mod tests {
         assert!(err.contains("PICK-A-001") && err.contains("no rows"), "{err}");
         let err = scaffold(&r, "tests/x.rs", true).unwrap_err();
         assert!(err.contains("PICK-A-001") && err.contains("no rows"), "{err}");
+        let err = scaffold(&r, "x_test.go", true).unwrap_err();
+        assert!(err.contains("PICK-A-001") && err.contains("no rows"), "{err}");
+    }
+
+    #[test]
+    fn go_imports_the_specs_package_from_its_module() {
+        let m = |p: &str, d: &str| (p.to_string(), d.to_string());
+        assert_eq!(go_import_path(&m("example.com/app", ""), "specs/booking.feature").as_deref(), Some("example.com/app/specs"));
+        assert_eq!(go_import_path(&m("example.com/api", "api"), "api/specs/booking.feature").as_deref(), Some("example.com/api/specs"));
+        assert_eq!(go_import_path(&m("example.com/api", "api"), "api/booking.feature").as_deref(), Some("example.com/api"));
+        assert_eq!(go_import_path(&m("example.com/api", "api"), "specs/booking.feature"), None);
+        assert_eq!(go_import_path(&m("example.com/api", "api"), "apix/booking.feature"), None);
     }
 }

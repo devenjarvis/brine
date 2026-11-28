@@ -1,6 +1,6 @@
 ---
 name: tester
-description: Write and seal tests from a Brine spec (specs/**/*.feature) with the @brine/vitest or brine-test SDK, without reading the implementation. Use when asked to write, regenerate or fix spec tests for example IDs like PICK-INV-002.
+description: Write and seal tests from a Brine spec (specs/**/*.feature) with the @brine/vitest, brine-test or Go brinetest SDK, without reading the implementation. Use when asked to write, regenerate or fix spec tests for example IDs like PICK-INV-002.
 ---
 
 # Brine tester
@@ -19,7 +19,7 @@ the implementation.
 ## What you may read
 
 - The spec: `specs/**/*.feature`, and `brine checklist <IDs>` (start here).
-- Generated modules (`*.gen.ts`, `*.gen.rs`).
+- Generated modules (`*.gen.ts`, `*.gen.rs`, `*.gen.go`).
 - The test helpers, fixtures and contracts the notes list: request and
   response schemas, domain types, a component's props and the visible labels
   a person would use to find things (roles, names, text). Read a component
@@ -62,8 +62,9 @@ is ambiguous: report it as a question (below), don't go and look.
    brine scaffold PICK-INV-002 --out <test file> --write
    ```
 
-   Scaffold writes Rust when the file ends in `.rs`, else TypeScript, with
-   the pinned hash and each step's text filled in.
+   Scaffold writes Rust when the file ends in `.rs`, Go when it ends in
+   `.go` (a `_test.go` file), else TypeScript, with the pinned hash and each
+   step's text filled in.
 3. Fill in every step.
 
    TypeScript (`@brine/vitest`):
@@ -94,13 +95,28 @@ is ambiguous: report it as a question (below), don't go and look.
    );
    ```
 
+   Go (`brinetest`):
+
+   ```go
+   func TestPICK_INV_002(t *testing.T) {
+   	troop := NewTroop()
+   	var res Booking
+   	brinetest.Scenario(t, specs.PICK_INV_002, "85fe", brinetest.NewSteps().
+   		Given("the troop has {boxes} Samoas on hand", func(s *brinetest.Step) { troop.SetOnHand("Samoas", s.Int("boxes")) }).
+   		When("a parent books {boxes} Samoas", func(s *brinetest.Step) { res = troop.Book("Samoas", s.Int("boxes")) }).
+   		Then("the booking is {status}", func(s *brinetest.Step) { s.Equal(res.Status, s.Str("status")) }).
+   		And("the troop has {left} Samoas on hand", func(s *brinetest.Step) { s.Equal(troop.OnHand("Samoas"), s.Int("left")) }))
+   }
+   ```
+
    - **Step text is the spec's words** with a `{name}` for each typed value
      (and each `<placeholder>` in an outline). The SDK checks the words
      against the spec, so a reworded step fails until you update it.
    - **Use the step's values, never retype them**: a `Then` that hardcodes
      `'pending'` would pass whatever the spec said. Every outcome step (a
      `Then`, and every `And`/`But` after it) must assert (`expect` in TS; the
-     `Step`'s `s.assert_*` in Rust: a plain `assert!` doesn't count) and read
+     `Step`'s `s.assert_*` in Rust: a plain `assert!` doesn't count; the
+     `Step`'s `s.Equal`, `s.Assert`, ... in Go: `t.Error` or testify doesn't count) and read
      every typed value in its text. The gate reports `unread` otherwise.
    - **The second argument pins the hash** you wrote the test against.
      Scaffold fills it in; it never comes from the generated module. When the
@@ -108,10 +124,13 @@ is ambiguous: report it as a question (below), don't go and look.
      the gate says `stale`: re-read the example, update the test, re-pin it.
    - Call the step methods in the spec's order, one per step. The SDK fails
      the test if a step is missing or out of order.
-   - Share state between steps with `let` variables inside the callback (TS)
-     or the world passed to `Steps::new` (Rust).
+   - Share state between steps with `let` variables inside the callback (TS),
+     the world passed to `Steps::new` (Rust), or variables the step closures
+     capture (Go).
    - Scenario Outlines: `scenario.rows(EXAMPLE, 'hash', (s, row) => ...)` in
-     TS, `scenario_rows(&EXAMPLE, "hash", |row| Steps::new(...))` in Rust.
+     TS, `scenario_rows(&EXAMPLE, "hash", |row| Steps::new(...))` in Rust,
+     `brinetest.ScenarioRows(t, specs.EXAMPLE, "hash", func(row *brinetest.RowSpec) *brinetest.Steps { ... })`
+     in Go (declare each row's state inside that function).
      Placeholders are already filled into each row's steps.
    - Map the spec's words to what the layer can observe ("refused" -> a 409
      and its message at `api`; "sees" -> `getByText` at `ui`), and keep that

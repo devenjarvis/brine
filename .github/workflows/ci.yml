@@ -195,6 +195,25 @@ jobs:
       - run: npm ci --legacy-peer-deps && npx vitest run && npm run check
         working-directory: packages/vitest
 
+  # The Go SDK (packages/brinetest), against copies of the conformance goldens that the
+  # conformance test keeps current.
+  go:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: packages/brinetest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version: stable
+          cache: false
+      - run: test -z "$(gofmt -l .)" || { gofmt -l .; exit 1; }
+      - run: go vet ./...
+      - run: go test -race ./...
+
   gherkin:
     runs-on: ubuntu-latest
     steps:

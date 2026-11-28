@@ -32,10 +32,16 @@ excuse. Then `brine lint`.
 
 - TypeScript: add `@brine/vitest` as a dev dependency.
 - Rust: add `brine-test` as a dev-dependency.
-- Add scripts for the commands the notes will name: generate (`brine gen ts`
-  or `brine gen rust`), run the spec tests through `brine run`
-  (`brine run -- npx vitest run`, or `brine run -- cargo test`), lint and gate.
-- Generated modules (`*.gen.ts`, `*.gen.rs`) are committed and excluded from
+- Go: `go get github.com/devenjarvis/brine/packages/brinetest`. `brine gen go`
+  writes each spec's file into the Go package of the spec's directory
+  (`specs/` -> `package specs`), so that directory must be inside the Go module
+  whose tests import it (in a repo whose `go.mod` is not at the root, keep the
+  specs under the module's directory).
+- Add scripts for the commands the notes will name: generate (`brine gen ts`,
+  `brine gen rust` or `brine gen go`), run the spec tests through `brine run`
+  (`brine run -- npx vitest run`, `brine run -- cargo test`, or
+  `brine run -- go test ./...`), lint and gate.
+- Generated modules (`*.gen.ts`, `*.gen.rs`, `*.gen.go`) are committed and excluded from
   linters and formatters.
 
 ## 4. Brine notes in `CLAUDE.md`

@@ -1,6 +1,6 @@
 use clap::{Parser, Subcommand};
 use brine_core::{
-    checklist, config::Config, fmt, gate, gen_rust, gen_ts, lint, load_specs, model::Spec, resolve, results, scaffold, seal,
+    checklist, config::Config, fmt, gate, gen_go, gen_rust, gen_ts, lint, load_specs, model::Spec, resolve, results, scaffold, seal,
 };
 use std::path::PathBuf;
 use std::process::ExitCode;
@@ -36,13 +36,13 @@ enum Cmd {
         #[arg(long)]
         rules: bool,
     },
-    /// Generate typed modules for an SDK (`ts` or `rust`). --check fails if any is out of date.
+    /// Generate typed modules for an SDK (`ts`, `rust` or `go`). --check fails if any is out of date.
     Gen {
         lang: String,
         #[arg(long)]
         check: bool,
     },
-    /// A test skeleton for one example, using the SDK (Rust when --out ends in `.rs`, else TypeScript).
+    /// A test skeleton for one example, using the SDK (Rust for a `.rs` --out, Go for `.go`, else TypeScript).
     Scaffold {
         id: String,
         /// Where the test will live (root-relative); used for the import or include path.
@@ -171,16 +171,19 @@ fn run(cli: Cli) -> Result<ExitCode, String> {
             Ok(ExitCode::SUCCESS)
         }
         Cmd::Gen { lang, check } => {
-            if lang != "ts" && lang != "rust" {
-                return Err(format!("unknown language `{lang}` (supported: ts, rust)"));
+            if !["ts", "rust", "go"].contains(&lang.as_str()) {
+                return Err(format!("unknown language `{lang}` (supported: ts, rust, go)"));
             }
             let mut stale = vec![];
             for s in specs(&cfg)? {
                 let resolved = resolve::resolve(&s);
-                let (out_rel, code) = if lang == "rust" {
-                    (gen_rust::module_path(&s.path), gen_rust::generate(&s.path, &s.feature.prefix, &resolved))
-                } else {
-                    (gen_ts::module_path(&s.path), gen_ts::generate(&s.path, &resolved))
+                let (out_rel, code) = match lang.as_str() {
+                    "rust" => (gen_rust::module_path(&s.path), gen_rust::generate(&s.path, &s.feature.prefix, &resolved)),
+                    "go" => (
+                        gen_go::module_path(&s.path),
+                        gen_go::generate(&s.path, &gen_go::package_name(&s.path), &s.feature.prefix, &resolved),
+                    ),
+                    _ => (gen_ts::module_path(&s.path), gen_ts::generate(&s.path, &resolved)),
                 };
                 let out = cfg.root.join(&out_rel);
                 let current = std::fs::read_to_string(&out).unwrap_or_default();
@@ -203,7 +206,12 @@ fn run(cli: Cli) -> Result<ExitCode, String> {
             let r = all.iter().find(|r| r.id == id).ok_or_else(|| format!("no example {id}"))?;
             let path = cfg.root.join(&out);
             let exists = path.exists();
-            let code = scaffold::scaffold(r, &out, !exists || !write)?;
+            let with_imports = !exists || !write;
+            let code = if out.ends_with(".go") {
+                scaffold::scaffold_go(r, &out, with_imports, &go_context(&cfg.root, &out))
+            } else {
+                scaffold::scaffold(r, &out, with_imports)
+            }?;
             if write {
                 let mut content = std::fs::read_to_string(&path).unwrap_or_default();
                 if !content.is_empty() && !content.ends_with("\n\n") {
@@ -263,6 +271,36 @@ fn run(cli: Cli) -> Result<ExitCode, String> {
             Ok(if rep.passed() { ExitCode::SUCCESS } else { ExitCode::FAILURE })
         }
     }
+}
+
+/// For a Go scaffold at `out` (root-relative): the nearest `go.mod` at or above its directory,
+/// within the root, and the package the other Go files in its directory declare.
+fn go_context(root: &std::path::Path, out: &str) -> scaffold::GoContext {
+    let dir = out.rsplit_once('/').map(|(d, _)| d).unwrap_or("");
+    let mut ctx = scaffold::GoContext::default();
+    let mut d = dir;
+    loop {
+        if let Ok(src) = std::fs::read_to_string(root.join(d).join("go.mod")) {
+            let module = src.lines().find_map(|l| l.trim().strip_prefix("module ").map(|m| m.trim().trim_matches('"').to_string()));
+            ctx.module = module.map(|m| (m, d.to_string()));
+            break;
+        }
+        if d.is_empty() {
+            break;
+        }
+        d = d.rsplit_once('/').map(|(p, _)| p).unwrap_or("");
+    }
+    // A test file shares its directory's package (or its `_test` external package).
+    if let Ok(entries) = std::fs::read_dir(root.join(dir)) {
+        let mut files: Vec<_> = entries.filter_map(Result::ok).map(|e| e.path()).filter(|p| p.extension().is_some_and(|x| x == "go")).collect();
+        files.sort();
+        ctx.package = files.iter().find_map(|f| {
+            let src = std::fs::read_to_string(f).ok()?;
+            let pkg = src.lines().find_map(|l| l.strip_prefix("package ").map(|p| p.split_whitespace().next().unwrap_or("").to_string()))?;
+            Some(pkg.strip_suffix("_test").unwrap_or(&pkg).to_string())
+        });
+    }
+    ctx
 }
 
 /// Runs kept under `<results dir>/runs`, newest first; older ones are removed.

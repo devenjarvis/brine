@@ -37,6 +37,7 @@ against the spec and hands each step its values by name.
 | `crates/brine-core` | Parser, linter, formatter, resolver, TS and Rust generators, scaffold, seal, gate. A library, so every front end reads specs the same way. |
 | `crates/brine-cli` | The `brine` binary. |
 | `crates/brine-test` | The Rust SDK: `scenario()` / `scenario_rows()` for `cargo test`, reporting each case to the gate. See [Rust SDK](#rust-sdk). |
+| `packages/brinetest` | The Go SDK: `brinetest.Scenario()` / `ScenarioRows()` for `go test`, reporting each case to the gate. See [Go SDK](#go-sdk). |
 | `packages/vitest` | `@brine/vitest`: `scenario()` / `scenario.rows()` for Vitest, reporting each case to the gate. Outcome steps (`Then`, and `And`/`But` after it) must assert: one that calls no `expect` fails the test. |
 | `specs/` | Brine's own specs, tested with the Rust SDK and gated in CI. See [Dogfooding](#dogfooding). |
 | `conformance/cases` | Golden inputs and outputs every implementation must match. |
@@ -120,10 +121,10 @@ of each typed value and, in a Scenario Outline, of each `<placeholder>`:
 | --- | --- |
 | `brine lint` | Checks every spec (`--json` for tools). |
 | `brine fmt [--check]` | Assigns IDs, aligns tables. Nothing else changes. |
-| `brine gen ts\|rust [--check]` | Writes `<spec>.gen.ts` (or `<spec>.gen.rs`) next to each spec. |
+| `brine gen ts\|rust\|go [--check]` | Writes `<spec>.gen.ts` (or `<spec>.gen.rs`, `<spec>.gen.go`) next to each spec. |
 | `brine checklist [ID-prefix]` | The tester's grounding: rules first, then examples. |
 | `brine show [ID-prefix] [--rules]` | Examples with hashes, or just the rules. |
-| `brine scaffold <ID> --out <file> [--write]` | A test skeleton using the SDK: Rust when `<file>` ends in `.rs`, else TypeScript. |
+| `brine scaffold <ID> --out <file> [--write]` | A test skeleton using the SDK: Rust when `<file>` ends in `.rs`, Go when it ends in `.go`, else TypeScript. |
 | `brine run -- <command…>` | Runs the tests as a new run: a fresh results directory and run ID for the SDKs, recorded as the latest run with its exit code and a fingerprint of the tree. Exits with the command's code. |
 | `brine seal <files> [--allow-green]` | Records finished test files in `brine.seals.json`, with proof each case failed first. Later edits show as `modified`. |
 | `brine seal --remove <files>` | Drops sealed files from the manifest (the tester's way to retire a test whose example left the spec). |
@@ -370,6 +371,89 @@ A relative directory is resolved from the nearest `brine.toml`. The SDK
 writes no JUnit: libtest has none on stable, and one format keeps one source
 per case.
 
+## Go SDK
+
+`github.com/devenjarvis/brine/packages/brinetest`: Given/When/Then for `go test`,
+standard library only, so it fits a Wails app's backend or an HTTP API alike.
+
+```bash
+go get github.com/devenjarvis/brine/packages/brinetest
+brine gen go                                  # specs/booking.feature -> specs/booking.gen.go
+brine scaffold PICK-INV-002 --out booking/booking_test.go --write
+brine run -- go test ./...
+```
+
+`brine gen go` writes `<spec>.gen.go` beside each spec, in the Go package of
+the spec's directory (`specs/` -> `package specs`; every spec in a directory
+shares it): one `*brinetest.ExampleSpec` var per example, named after its ID
+(`PICK_INV_002`), and `<PREFIX>_EXAMPLES` listing them. The header marks it as
+generated code, so Go linters skip it. A test imports that package from its
+module (`example.com/app/specs`), so the spec directory must be inside the Go
+module whose tests use it: in a repo whose `go.mod` sits in a subdirectory
+(`api/go.mod`), keep the specs under it (`api/specs/`).
+
+```go
+func TestPICK_INV_002(t *testing.T) {
+	troop := NewTroop()
+	var res Booking
+	brinetest.Scenario(t, specs.PICK_INV_002, "85fe", brinetest.NewSteps().
+		Given("the troop has {boxes} Samoas on hand", func(s *brinetest.Step) {
+			troop.SetOnHand("Samoas", s.Int("boxes"))
+		}).
+		When("a parent books {boxes} Samoas", func(s *brinetest.Step) {
+			res = troop.Book("Samoas", s.Int("boxes"))
+		}).
+		Then("the booking is {status}", func(s *brinetest.Step) {
+			s.Equal(res.Status, s.Str("status"))
+		}).
+		And("the troop has {left} Samoas on hand", func(s *brinetest.Step) {
+			s.Equal(troop.OnHand("Samoas"), s.Int("left"))
+		}))
+}
+```
+
+- Each step method takes the step's text (see [Step text](#step-text)) and a
+  `func(s *brinetest.Step)`. Steps share state through the variables their
+  closures capture. The `Step` gives typed values by name or by index
+  (`s.Str("message")`, `s.Int("seats")` or `s.Int(1)`, `s.Num(..)`,
+  `s.Money(..)` in cents as `int64`, `s.Date(..)`, `s.Time(..)`,
+  `s.Values()`) and the assertions that count: `s.Equal`, `s.NotEqual`,
+  `s.Assert`, `s.Contains`, `s.NoError`. A name the text does not have fails
+  the step, naming the ones it does.
+- `s.Equal` compares numbers by value whatever their Go types (an `int64`
+  count equals `s.Int`'s `int`), and strings and bools of named types by value
+  (a `type Status string` equals `s.Str`'s `string`); anything else with
+  `reflect.DeepEqual`.
+- Steps bind to the spec's steps in order, their words and the pin are
+  checked, and each failure leads with the step's own words and shows how far
+  the scenario got, as in the other SDKs. A panic in a step fails it, with
+  the stack.
+- An outcome step (`Then`, and `And`/`But` after it) must assert through its
+  `Step`. `t.Error` or a testify assertion inside a step still fails the step
+  (and `t.Fatal` or `t.Skip` stop the test with the case still reported as
+  failed or skipped), but none of them counts as an assertion.
+- Each step reports its facts, as in the Rust SDK, for the gate's
+  `require_assertions` and `require_values_read`. Row cells read through
+  `row.Str("column")` do not count as reading the step's values: read them
+  through `s`.
+- `brinetest.ScenarioRows(t, specs.EX, "hash", func(row *brinetest.RowSpec) *brinetest.Steps { ... })`
+  runs every row of an outline as its own case (`PICK-LEAD-001a`, ...), all in
+  the one test; declare each row's state inside the function. `row.Get`,
+  `row.Str`, `row.Int`, `row.Num` and `row.Money` read the row's cells.
+- `brine scaffold <ID> --out <file>_test.go` writes the `package` clause and
+  the imports (the specs package's import path comes from the nearest
+  `go.mod`) for a new file, then a `TestPICK_INV_002` per example.
+
+With `BRINE_RESULTS_DIR` set (`brine run -- go test ./...` sets it), each case
+writes its record (see [Results format](#results-format)) with the source file
+that calls `Scenario` or `ScenarioRows` (from `runtime.Caller`, also under
+`-trimpath`), made relative to the project root, the nearest `brine.toml` at
+or above the package directory `go test` runs in. A caller cannot choose it: a
+helper in another file that calls `Scenario` reports that file. `Runner.Run`
+and `Runner.RunRows` return results instead of failing a test. `go test`
+builds one binary per package, and each writes its own records (the process
+ID is in the file name), so `./...` runs into one run.
+
 ## Dogfooding
 
 Brine specs its own behaviour in `specs/`. The root `brine.toml` maps
@@ -600,6 +684,7 @@ of its `CLAUDE.md`. See [`plugin/README.md`](plugin/README.md).
 cargo test                       # unit, gate, conformance, SDK and dogfood tests
 BRINE_BLESS=1 cargo test      # rewrite conformance goldens (review the diff)
 cargo install --path crates/brine-cli
+cd packages/brinetest && go vet ./... && go test ./...
 cd packages/vitest && npm install --legacy-peer-deps && npx vitest run && npm run check
 cd conformance/gherkin && npm install && npm run check   # valid Gherkin, by Cucumber's parser
 ```
@@ -607,7 +692,6 @@ cd conformance/gherkin && npm install && npm run check   # valid Gherkin, by Cuc
 ## Not built yet
 
 - Async steps in the Rust SDK.
-- Go SDK (`brine gen go` and a `spec.Scenario` package for `go test -json`).
 - Property tests from `Always:` lines.
 - Editor support beyond Gherkin's own (diagnostics from `brine lint`).
 - Publishing: crates.io, npm, and prebuilt binaries for CI.
