@@ -30,6 +30,30 @@ Each step in the test carries the spec's own words, with a `{name}` where the
 spec has a value, so the test reads like the spec. The SDK checks the words
 against the spec and hands each step its values by name.
 
+## Install
+
+The `brine` command:
+
+```bash
+cargo install brine-cli          # the crate is brine-cli; the binary is brine
+```
+
+or a prebuilt binary (Linux, macOS, Windows) from the
+[releases page](https://github.com/devenjarvis/brine/releases), which is what CI
+should use (see [Trusting the gate in CI](#trusting-the-gate-in-ci)).
+
+An SDK for the tests, one per language:
+
+```bash
+npm install -D brine-test                        # Vitest
+cargo add --dev brine-test                       # cargo test (`use brine::...`)
+go get github.com/devenjarvis/brine/packages/brine   # go test
+```
+
+All of them share one version number. Keep the SDK and the `brine` your CI runs
+on the same minor version. Releases are cut as described in
+[RELEASING.md](RELEASING.md).
+
 ## What's here
 
 Every SDK goes by `brine` in test code: `use brine::...` in Rust (the crate
@@ -574,6 +598,29 @@ shape:
 On a push to `main` there is no base ref: `main` is already trusted, so the
 gate uses its own manifest and config.
 
+Brine's own workflow builds `brine` from source because it is developing it.
+A project that only uses Brine can have `trusted-brine` download a release
+binary at a pinned version instead, and check it against the `.sha256` published
+next to it. The base branch's workflow names the version, so a PR cannot choose it:
+
+```yaml
+      - name: brine, pinned (the base branch's choice)
+        env:
+          BRINE_VERSION: v0.1.0
+        run: |
+          set -euo pipefail
+          name="brine-$BRINE_VERSION-x86_64-unknown-linux-musl"
+          base="https://github.com/devenjarvis/brine/releases/download/$BRINE_VERSION"
+          curl -sSfL --remote-name-all "$base/$name.tar.gz" "$base/$name.tar.gz.sha256"
+          sha256sum -c "$name.tar.gz.sha256"
+          tar -xzf "$name.tar.gz"
+          mkdir -p trusted && cp "$name/brine" trusted/brine
+```
+
+Each binary also carries a GitHub build attestation: `gh attestation verify
+<file> --repo devenjarvis/brine` shows it was built by this repository's release
+workflow.
+
 ### Re-sealing
 
 A PR that re-seals (new tests sealed after their red run, a spec edit that
@@ -606,8 +653,8 @@ Everything that decides what the gate checks or how:
 |------|-----|
 | `specs/` | The behaviour itself. |
 | `brine.seals.json`, `brine.toml` | What is sealed and which policies hold. |
-| `crates/brine-test/` (your SDK, if you vendor it) | It writes the results the gate reads. |
-| `Cargo.toml`, `Cargo.lock`, `crates/*/Cargo.toml` (your manifests and lockfiles) | They choose which SDK and gate are built. |
+| `crates/brine-test/` or another SDK path (only if you vendor the SDK instead of installing it) | It writes the results the gate reads. |
+| Your manifests and lockfiles (`Cargo.toml`/`Cargo.lock`, `package.json`/`package-lock.json`, `go.mod`/`go.sum`) | They pin which SDK version writes the results, and which gate is built. |
 | `.github/` | The workflow is the trust setup; a PR runs its own copy of it. |
 
 CODEOWNERS binds only with branch protection (or a ruleset) on the default
@@ -689,6 +736,7 @@ of its `CLAUDE.md`. See [`plugin/README.md`](plugin/README.md).
 cargo test                       # unit, gate, conformance, SDK and dogfood tests
 BRINE_BLESS=1 cargo test      # rewrite conformance goldens (review the diff)
 cargo install --path crates/brine-cli
+scripts/set-version.sh --check   # every package's version agrees (scripts/set-version.sh X.Y.Z bumps them)
 cd packages/brine && go vet ./... && go test ./...
 cd packages/vitest && npm install --legacy-peer-deps && npx vitest run && npm run check
 cd conformance/gherkin && npm install && npm run check   # valid Gherkin, by Cucumber's parser
@@ -699,4 +747,3 @@ cd conformance/gherkin && npm install && npm run check   # valid Gherkin, by Cuc
 - Async steps in the Rust SDK.
 - Property tests from `Always:` lines.
 - Editor support beyond Gherkin's own (diagnostics from `brine lint`).
-- Publishing: crates.io, npm, and prebuilt binaries for CI.

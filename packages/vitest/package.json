@@ -4,15 +4,39 @@
 	"description": "Given/When/Then for Vitest, driven by modules that `brine gen ts` generates from a spec",
 	"license": "MIT OR Apache-2.0",
 	"type": "module",
-	"main": "src/index.ts",
-	"types": "src/index.ts",
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/devenjarvis/brine.git",
+		"directory": "packages/vitest"
+	},
+	"homepage": "https://github.com/devenjarvis/brine#vitest-sdk",
+	"bugs": "https://github.com/devenjarvis/brine/issues",
+	"keywords": [
+		"brine",
+		"bdd",
+		"gherkin",
+		"specification",
+		"vitest",
+		"testing"
+	],
+	"main": "./dist/index.js",
+	"types": "./dist/index.d.ts",
 	"exports": {
-		".": "./src/index.ts"
+		".": {
+			"types": "./dist/index.d.ts",
+			"default": "./dist/index.js"
+		}
 	},
 	"files": [
-		"src/index.ts"
+		"dist/",
+		"README.md",
+		"src/index.ts",
+		"LICENSE-MIT",
+		"LICENSE-APACHE"
 	],
 	"scripts": {
+		"build": "rm -rf dist && tsc -p tsconfig.build.json",
+		"prepack": "npm run build && cp ../../LICENSE-MIT ../../LICENSE-APACHE .",
 		"test": "vitest run",
 		"check": "tsc --noEmit && tsc --noEmit -p tsconfig.no-node.json"
 	},
@@ -23,5 +47,8 @@
 		"@types/node": "^22.20.7",
 		"typescript": "^5.6.0",
 		"vitest": "^4.0.0"
+	},
+	"publishConfig": {
+		"access": "public"
 	}
 }

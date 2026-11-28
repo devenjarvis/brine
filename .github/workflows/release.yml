@@ -1,0 +1,250 @@
+# Publishes one version of everything: the crates (brine-test, brine-core, brine-cli) to
+# crates.io, brine-test to npm, the Go SDK's module tag, and prebuilt `brine` binaries on a
+# GitHub release. See RELEASING.md.
+#
+# - Push a tag `vX.Y.Z` (on a commit of main whose versions scripts/set-version.sh set) to
+#   release. A tag with a pre-release part (`v0.2.0-rc.1`) publishes to npm's `next` tag and
+#   marks the GitHub release a pre-release.
+# - Run it by hand (Actions > Release > Run workflow) for a dry run: it checks, packages and
+#   builds everything and publishes nothing.
+#
+# Every publishing step skips what is already published, so re-running a failed release
+# picks up where it stopped.
+name: Release
+
+on:
+  push:
+    tags: ['v[0-9]+.[0-9]+.[0-9]+*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  DRY_RUN: ${{ github.event_name != 'push' }}
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      tag: ${{ steps.version.outputs.tag }}
+      prerelease: ${{ steps.version.outputs.prerelease }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: version
+        name: The version, and the tag's agreement with it
+        run: |
+          set -euo pipefail
+          if [ "$DRY_RUN" = true ]; then
+            version=$(sed -n '/^\[workspace.package\]/,/^\[/ s/^version = "\(.*\)"/\1/p' Cargo.toml)
+          else
+            version="${GITHUB_REF_NAME#v}"
+            # Release only what main has: a tag on another branch's commit publishes nothing.
+            git fetch --no-tags origin main
+            git merge-base --is-ancestor "$GITHUB_SHA" origin/main \
+              || { echo "::error::$GITHUB_REF_NAME is not on main"; exit 1; }
+          fi
+          scripts/set-version.sh --check "$version"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "tag=v$version" >> "$GITHUB_OUTPUT"
+          case "$version" in *-*) echo "prerelease=true" ;; *) echo "prerelease=false" ;; esac >> "$GITHUB_OUTPUT"
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo test --workspace --locked
+      - uses: actions/setup-go@v5
+        with:
+          go-version: stable
+          cache: false
+      - run: go vet ./... && go test ./...
+        working-directory: packages/brine
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci --legacy-peer-deps && npx vitest run && npm run check && npm pack --dry-run
+        working-directory: packages/vitest
+      # The whole workspace packaged and built from its .crate files, as crates.io will.
+      - run: cargo publish --workspace --locked --dry-run
+
+  # `brine` for CI and machines without Rust. Static on Linux (musl), so one binary runs on
+  # any distribution.
+  binaries:
+    needs: check
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { target: x86_64-unknown-linux-musl, os: ubuntu-latest }
+          - { target: aarch64-unknown-linux-musl, os: ubuntu-24.04-arm }
+          - { target: x86_64-apple-darwin, os: macos-latest }
+          - { target: aarch64-apple-darwin, os: macos-latest }
+          - { target: x86_64-pc-windows-msvc, os: windows-latest }
+    runs-on: ${{ matrix.os }}
+    permissions:
+      contents: read
+      id-token: write # build provenance attestations
+      attestations: write
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+      - run: cargo build --release --locked -p brine-cli --target ${{ matrix.target }}
+      - name: Archive
+        env:
+          TARGET: ${{ matrix.target }}
+          TAG: ${{ needs.check.outputs.tag }}
+        run: |
+          set -euo pipefail
+          name="brine-$TAG-$TARGET"
+          mkdir -p "stage/$name" dist
+          exe=brine; case "$TARGET" in *windows*) exe=brine.exe ;; esac
+          cp "target/$TARGET/release/$exe" README.md LICENSE-MIT LICENSE-APACHE "stage/$name/"
+          cd stage
+          case "$TARGET" in
+            *windows*) 7z a -tzip "../dist/$name.zip" "$name" >/dev/null; asset="$name.zip" ;;
+            *) tar -czf "../dist/$name.tar.gz" "$name"; asset="$name.tar.gz" ;;
+          esac
+          cd ../dist
+          if command -v sha256sum >/dev/null; then sha256sum "$asset"; else shasum -a 256 "$asset"; fi > "$asset.sha256"
+          cat "$asset.sha256"
+      - if: env.DRY_RUN != 'true'
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: dist/brine-*
+      - uses: actions/upload-artifact@v4
+        with:
+          name: brine-${{ matrix.target }}
+          path: dist/
+          if-no-files-found: error
+
+  crates:
+    needs: [check, binaries]
+    runs-on: ubuntu-latest
+    environment: release
+    permissions:
+      contents: read
+      id-token: write # crates.io trusted publishing
+    env:
+      # Only for the first release, before trusted publishing can be set up (RELEASING.md).
+      CARGO_TOKEN_SECRET: ${{ secrets.CARGO_REGISTRY_TOKEN }}
+      VERSION: ${{ needs.check.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@stable
+      - if: env.DRY_RUN != 'true' && env.CARGO_TOKEN_SECRET == ''
+        id: auth
+        uses: rust-lang/crates-io-auth-action@v1
+      - if: env.DRY_RUN != 'true'
+        name: Publish (in dependency order, skipping versions already on crates.io)
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token || secrets.CARGO_REGISTRY_TOKEN }}
+        run: |
+          set -euo pipefail
+          for crate in brine-test brine-core brine-cli; do
+            status=$(curl -s -o /dev/null -w '%{http_code}' -A "brine-release (https://github.com/${GITHUB_REPOSITORY})" \
+              "https://crates.io/api/v1/crates/$crate/$VERSION")
+            if [ "$status" = 200 ]; then
+              echo "$crate $VERSION is already on crates.io"
+            else
+              cargo publish --locked -p "$crate"
+            fi
+          done
+
+  npm:
+    needs: [check, binaries]
+    runs-on: ubuntu-latest
+    environment: release
+    permissions:
+      contents: read
+      id-token: write # npm trusted publishing and provenance
+    defaults:
+      run:
+        working-directory: packages/vitest
+    env:
+      # Only for the first release, before trusted publishing can be set up (RELEASING.md).
+      NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
+      VERSION: ${{ needs.check.outputs.version }}
+      PRERELEASE: ${{ needs.check.outputs.prerelease }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      # Trusted publishing needs npm 11.5.1 or later.
+      - run: npm install -g npm@11
+      - run: npm ci --legacy-peer-deps
+      - name: Publish (unless this version is already on npm)
+        run: |
+          set -euo pipefail
+          tag=latest; [ "$PRERELEASE" = true ] && tag=next
+          if [ "$DRY_RUN" = true ]; then
+            npm publish --dry-run --tag "$tag"
+            exit 0
+          fi
+          if [ "$(npm view "brine-test@$VERSION" version 2>/dev/null || true)" = "$VERSION" ]; then
+            echo "brine-test $VERSION is already on npm"
+            exit 0
+          fi
+          if [ -n "$NPM_TOKEN" ]; then
+            echo "//registry.npmjs.org/:_authToken=\${NPM_TOKEN}" > "$HOME/.npmrc"
+          fi
+          npm publish --provenance --access public --tag "$tag"
+
+  github-release:
+    needs: [check, binaries, crates, npm]
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # the release, and the Go module's tag
+    env:
+      TAG: ${{ needs.check.outputs.tag }}
+      PRERELEASE: ${{ needs.check.outputs.prerelease }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: brine-*
+          path: dist
+          merge-multiple: true
+      - name: Release with the binaries
+        run: |
+          set -euo pipefail
+          ls -l dist
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/* --clobber
+          else
+            flags=(); [ "$PRERELEASE" = true ] && flags+=(--prerelease)
+            gh release create "$TAG" dist/* --verify-tag --generate-notes --title "$TAG" "${flags[@]}"
+          fi
+      # The Go SDK is a module in a subdirectory, so Go finds its versions as tags with that
+      # prefix: packages/brine/vX.Y.Z on the same commit.
+      - name: Tag the Go module
+        run: |
+          set -euo pipefail
+          gotag="packages/brine/$TAG"
+          if git ls-remote --exit-code --tags origin "refs/tags/$gotag" >/dev/null; then
+            echo "$gotag already exists"
+          else
+            git tag "$gotag" "$GITHUB_SHA"
+            git push origin "refs/tags/$gotag"
+          fi
+          # Ask the Go module proxy for it now, so `go get` and pkg.go.dev see it right away.
+          curl -sSf "https://proxy.golang.org/github.com/${GITHUB_REPOSITORY,,}/packages/brine/@v/$TAG.info" || true

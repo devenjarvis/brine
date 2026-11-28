@@ -2,3 +2,5 @@ target/
 node_modules/
 reports/
 .brine/
+dist/
+packages/vitest/LICENSE-*
