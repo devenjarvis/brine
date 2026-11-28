@@ -18,8 +18,9 @@ with your recommendation first.
 
 ## 1. The CLI
 
-`brine --version`. If it's missing: `cargo install --git https://github.com/devenjarvis/brine brine-cli`
-(or `--path crates/brine-cli` from a checkout). Say which version you used.
+`brine --version`. If it's missing: `cargo install brine-cli`, or a prebuilt
+binary from https://github.com/devenjarvis/brine/releases (without Rust). Say
+which version you used, and install the SDK at the same minor version.
 
 ## 2. `brine.toml`
 
@@ -30,8 +31,8 @@ excuse. Then `brine lint`.
 
 ## 3. The SDK and scripts
 
-- TypeScript: add `brine-test` as a dev dependency.
-- Rust: add `brine-test` as a dev-dependency (tests write `use brine::...`).
+- TypeScript: `npm install -D brine-test` (it needs `vitest` 3 or later).
+- Rust: `cargo add --dev brine-test` (tests write `use brine::...`).
 - Go: `go get github.com/devenjarvis/brine/packages/brine`. `brine gen go`
   writes each spec's file into the Go package of the spec's directory
   (`specs/` -> `package specs`), so that directory must be inside the Go module
@@ -54,7 +55,9 @@ repo. Every line must be true of the repo today: run each command once.
 The gate only means something in CI if a PR can't change its own judge: build
 `brine` and take `brine.seals.json`, `brine.toml` and CODEOWNERS from the
 **base** branch, run the PR's tests through that binary, and gate on a fresh
-runner. The Brine repo's own `.github/workflows/ci.yml` is the reference.
+runner. The Brine repo's own `.github/workflows/ci.yml` is the reference; a
+project that only uses Brine can download a pinned release binary in
+`trusted-brine` instead of building it (the Brine README shows how).
 Offer to add it; it also needs CODEOWNERS on the manifest and branch
 protection requiring the gate.
 

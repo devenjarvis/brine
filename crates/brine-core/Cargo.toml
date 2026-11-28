@@ -4,6 +4,11 @@ description = "Parser, linter, generator and gate for Brine behavior specs"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+readme = "README.md"
+keywords = ["bdd", "gherkin", "specification", "testing"]
+categories = ["development-tools::testing", "parser-implementations"]
 
 [dependencies]
 serde.workspace = true
@@ -16,4 +21,4 @@ walkdir.workspace = true
 roxmltree.workspace = true
 
 [dev-dependencies]
-brine-test = { path = "../brine-test" }
+brine-test.workspace = true

@@ -1,0 +1,13 @@
+{
+	"//": "What npm ships: dist/index.js and dist/index.d.ts, from the SDK alone (no @types/node, as tsconfig.no-node.json checks).",
+	"extends": "./tsconfig.json",
+	"compilerOptions": {
+		"noEmit": false,
+		"declaration": true,
+		"sourceMap": true,
+		"outDir": "dist",
+		"rootDir": "src",
+		"types": []
+	},
+	"include": ["src/index.ts"]
+}

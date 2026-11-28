@@ -6,6 +6,9 @@ import { threadId } from 'node:worker_threads';
 
 // Capture what scenario() registers instead of running it as a real test.
 const registered: Array<{ name: string; body: () => Promise<void> }> = [];
+// The SDK reports the version it is published as (scripts/set-version.sh keeps them together).
+const { version: packageVersion } = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')) as { version: string };
+
 vi.mock('vitest', async (importOriginal) => ({
 	...(await importOriginal<typeof import('vitest')>()),
 	it: (name: string, _options: unknown, body: () => Promise<void>) => registered.push({ name, body })
@@ -120,7 +123,7 @@ describe('results records', () => {
 		expect({ ...r, at: 0 }).toEqual({
 			version: 1,
 			run: 'run-7',
-			sdk: 'brine-test/vitest 0.1.0',
+			sdk: `brine-test/vitest ${packageVersion}`,
 			case: 'SHOP-001',
 			example: 'SHOP-001',
 			row: null,

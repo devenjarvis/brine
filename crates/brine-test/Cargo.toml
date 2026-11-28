@@ -4,6 +4,11 @@ description = "Given/When/Then for cargo test, driven by modules that `brine gen
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+readme = "README.md"
+keywords = ["bdd", "gherkin", "specification", "testing"]
+categories = ["development-tools::testing"]
 
 [dependencies]
 
