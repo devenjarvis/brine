@@ -2,7 +2,7 @@
   "version": 2,
   "files": {
     "crates/exemplar-core/tests/spec_values.rs": {
-      "sha256": "a0f539a83e7a3dbfef8d16bb6c004e7ca4bee970dc6380991041e25ee0abe5b1",
+      "sha256": "47d54247db9eeb10e9756949a5a7322b33512862ae13da46132e6e076091cb6d",
       "examples": {
         "VAL-COMMA-001": "427e9889378c1178a018650483dc16016f7129fadf179f2ad9385584f6f9df23",
         "VAL-HYPHEN-001": "5d0ae490c9e41250e7173d5b3270c724a541b2c28a6087e7482a73b4dd48ebf8",

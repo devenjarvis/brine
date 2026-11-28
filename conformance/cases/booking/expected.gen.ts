@@ -12,10 +12,10 @@ export const PICK_SEAT_001 = {
 	title: "Booking the last seat",
 	layers: ["api"],
 	steps: [
-		{"keyword":"Given","text":"the 10:00 slot tomorrow has 2 seats and 1 active booking","values":["10:00",2,1]},
-		{"keyword":"When","text":"a parent books the 10:00 slot tomorrow","values":["10:00"]},
-		{"keyword":"Then","text":"the booking is pending","values":[]},
-		{"keyword":"And","text":"the 10:00 slot tomorrow has 0 seats left","values":["10:00",0]},
+		{"keyword":"Given","text":"the 10:00 slot tomorrow has 2 seats and 1 active booking","values":["10:00",2,1],"pattern":"the {} slot tomorrow has {} seats and {} active booking","slots":[{"value":"10:00","reads":[0]},{"value":2,"reads":[1]},{"value":1,"reads":[2]}]},
+		{"keyword":"When","text":"a parent books the 10:00 slot tomorrow","values":["10:00"],"pattern":"a parent books the {} slot tomorrow","slots":[{"value":"10:00","reads":[0]}]},
+		{"keyword":"Then","text":"the booking is pending","values":[],"pattern":"the booking is pending","slots":[]},
+		{"keyword":"And","text":"the 10:00 slot tomorrow has 0 seats left","values":["10:00",0],"pattern":"the {} slot tomorrow has {} seats left","slots":[{"value":"10:00","reads":[0]},{"value":0,"reads":[1]}]},
 	]
 } as const satisfies ExampleSpec;
 
@@ -29,9 +29,9 @@ export const PICK_SEAT_002 = {
 	title: "A full slot is refused as full",
 	layers: ["api"],
 	steps: [
-		{"keyword":"Given","text":"the 10:00 slot tomorrow has 2 seats and 2 active bookings","values":["10:00",2,2]},
-		{"keyword":"When","text":"a parent books the 10:00 slot tomorrow","values":["10:00"]},
-		{"keyword":"Then","text":"the booking is refused with \"That time just filled up. Pick another one.\"","values":["That time just filled up. Pick another one."]},
+		{"keyword":"Given","text":"the 10:00 slot tomorrow has 2 seats and 2 active bookings","values":["10:00",2,2],"pattern":"the {} slot tomorrow has {} seats and {} active bookings","slots":[{"value":"10:00","reads":[0]},{"value":2,"reads":[1]},{"value":2,"reads":[2]}]},
+		{"keyword":"When","text":"a parent books the 10:00 slot tomorrow","values":["10:00"],"pattern":"a parent books the {} slot tomorrow","slots":[{"value":"10:00","reads":[0]}]},
+		{"keyword":"Then","text":"the booking is refused with \"That time just filled up. Pick another one.\"","values":["That time just filled up. Pick another one."],"pattern":"the booking is refused with {}","slots":[{"value":"That time just filled up. Pick another one.","reads":[0]}]},
 	]
 } as const satisfies ExampleSpec;
 
@@ -45,9 +45,9 @@ export const PICK_SEAT_003 = {
 	title: "Two parents race for the last seat",
 	layers: ["api"],
 	steps: [
-		{"keyword":"Given","text":"the 10:00 slot tomorrow has 2 seats and 1 active booking","values":["10:00",2,1]},
-		{"keyword":"When","text":"two parents book the 10:00 slot tomorrow at the same moment","values":["10:00"]},
-		{"keyword":"Then","text":"exactly 1 of the 2 bookings is pending","values":[1,2]},
+		{"keyword":"Given","text":"the 10:00 slot tomorrow has 2 seats and 1 active booking","values":["10:00",2,1],"pattern":"the {} slot tomorrow has {} seats and {} active booking","slots":[{"value":"10:00","reads":[0]},{"value":2,"reads":[1]},{"value":1,"reads":[2]}]},
+		{"keyword":"When","text":"two parents book the 10:00 slot tomorrow at the same moment","values":["10:00"],"pattern":"two parents book the {} slot tomorrow at the same moment","slots":[{"value":"10:00","reads":[0]}]},
+		{"keyword":"Then","text":"exactly 1 of the 2 bookings is pending","values":[1,2],"pattern":"exactly {} of the {} bookings is pending","slots":[{"value":1,"reads":[0]},{"value":2,"reads":[1]}]},
 	]
 } as const satisfies ExampleSpec;
 
@@ -61,17 +61,17 @@ export const PICK_LEAD_001 = {
 	title: "A 2-hour lead time on Monday 2026-03-02",
 	layers: ["unit"],
 	steps: [
-		{"keyword":"Given","text":"pickup hours on Mondays from 09:00 to 20:00 with 60-minute slots","values":["09:00","20:00",60]},
-		{"keyword":"And","text":"a lead time of 2 hours","values":[2]},
-		{"keyword":"And","text":"troop time now is <now> on 2026-03-02","values":["2026-03-02"]},
-		{"keyword":"When","text":"the slots for 2026-03-02 are listed","values":["2026-03-02"]},
-		{"keyword":"Then","text":"the <slot> slot is <bookable>","values":[]},
+		{"keyword":"Given","text":"pickup hours on Mondays from 09:00 to 20:00 with 60-minute slots","values":["09:00","20:00",60],"pattern":"pickup hours on Mondays from {} to {} with {}-minute slots","slots":[{"value":"09:00","reads":[0]},{"value":"20:00","reads":[1]},{"value":60,"reads":[2]}]},
+		{"keyword":"And","text":"a lead time of 2 hours","values":[2],"pattern":"a lead time of {} hours","slots":[{"value":2,"reads":[0]}]},
+		{"keyword":"And","text":"troop time now is <now> on 2026-03-02","values":["2026-03-02"],"pattern":"troop time now is {} on {}","slots":[{"value":"<now>","reads":[]},{"value":"2026-03-02","reads":[0]}]},
+		{"keyword":"When","text":"the slots for 2026-03-02 are listed","values":["2026-03-02"],"pattern":"the slots for {} are listed","slots":[{"value":"2026-03-02","reads":[0]}]},
+		{"keyword":"Then","text":"the <slot> slot is <bookable>","values":[],"pattern":"the {} slot is {}","slots":[{"value":"<slot>","reads":[]},{"value":"<bookable>","reads":[]}]},
 	],
 	rows: [
-		{ id: "a", values: {"now":"15:30","slot":"17:00","bookable":"hidden"}, steps: [{"keyword":"Given","text":"pickup hours on Mondays from 09:00 to 20:00 with 60-minute slots","values":["09:00","20:00",60]},{"keyword":"And","text":"a lead time of 2 hours","values":[2]},{"keyword":"And","text":"troop time now is 15:30 on 2026-03-02","values":["15:30","2026-03-02"]},{"keyword":"When","text":"the slots for 2026-03-02 are listed","values":["2026-03-02"]},{"keyword":"Then","text":"the 17:00 slot is hidden","values":["17:00"]}] },
-		{ id: "b", values: {"now":"15:30","slot":"18:00","bookable":"offered"}, steps: [{"keyword":"Given","text":"pickup hours on Mondays from 09:00 to 20:00 with 60-minute slots","values":["09:00","20:00",60]},{"keyword":"And","text":"a lead time of 2 hours","values":[2]},{"keyword":"And","text":"troop time now is 15:30 on 2026-03-02","values":["15:30","2026-03-02"]},{"keyword":"When","text":"the slots for 2026-03-02 are listed","values":["2026-03-02"]},{"keyword":"Then","text":"the 18:00 slot is offered","values":["18:00"]}] },
-		{ id: "c", values: {"now":"16:00","slot":"18:00","bookable":"offered"}, steps: [{"keyword":"Given","text":"pickup hours on Mondays from 09:00 to 20:00 with 60-minute slots","values":["09:00","20:00",60]},{"keyword":"And","text":"a lead time of 2 hours","values":[2]},{"keyword":"And","text":"troop time now is 16:00 on 2026-03-02","values":["16:00","2026-03-02"]},{"keyword":"When","text":"the slots for 2026-03-02 are listed","values":["2026-03-02"]},{"keyword":"Then","text":"the 18:00 slot is offered","values":["18:00"]}] },
-		{ id: "d", values: {"now":"16:01","slot":"18:00","bookable":"hidden"}, steps: [{"keyword":"Given","text":"pickup hours on Mondays from 09:00 to 20:00 with 60-minute slots","values":["09:00","20:00",60]},{"keyword":"And","text":"a lead time of 2 hours","values":[2]},{"keyword":"And","text":"troop time now is 16:01 on 2026-03-02","values":["16:01","2026-03-02"]},{"keyword":"When","text":"the slots for 2026-03-02 are listed","values":["2026-03-02"]},{"keyword":"Then","text":"the 18:00 slot is hidden","values":["18:00"]}] },
+		{ id: "a", values: {"now":"15:30","slot":"17:00","bookable":"hidden"}, steps: [{"keyword":"Given","text":"pickup hours on Mondays from 09:00 to 20:00 with 60-minute slots","values":["09:00","20:00",60],"pattern":"pickup hours on Mondays from {} to {} with {}-minute slots","slots":[{"value":"09:00","reads":[0]},{"value":"20:00","reads":[1]},{"value":60,"reads":[2]}]},{"keyword":"And","text":"a lead time of 2 hours","values":[2],"pattern":"a lead time of {} hours","slots":[{"value":2,"reads":[0]}]},{"keyword":"And","text":"troop time now is 15:30 on 2026-03-02","values":["15:30","2026-03-02"],"pattern":"troop time now is {} on {}","slots":[{"value":"15:30","reads":[0]},{"value":"2026-03-02","reads":[1]}]},{"keyword":"When","text":"the slots for 2026-03-02 are listed","values":["2026-03-02"],"pattern":"the slots for {} are listed","slots":[{"value":"2026-03-02","reads":[0]}]},{"keyword":"Then","text":"the 17:00 slot is hidden","values":["17:00"],"pattern":"the {} slot is {}","slots":[{"value":"17:00","reads":[0]},{"value":"hidden","reads":[]}]}] },
+		{ id: "b", values: {"now":"15:30","slot":"18:00","bookable":"offered"}, steps: [{"keyword":"Given","text":"pickup hours on Mondays from 09:00 to 20:00 with 60-minute slots","values":["09:00","20:00",60],"pattern":"pickup hours on Mondays from {} to {} with {}-minute slots","slots":[{"value":"09:00","reads":[0]},{"value":"20:00","reads":[1]},{"value":60,"reads":[2]}]},{"keyword":"And","text":"a lead time of 2 hours","values":[2],"pattern":"a lead time of {} hours","slots":[{"value":2,"reads":[0]}]},{"keyword":"And","text":"troop time now is 15:30 on 2026-03-02","values":["15:30","2026-03-02"],"pattern":"troop time now is {} on {}","slots":[{"value":"15:30","reads":[0]},{"value":"2026-03-02","reads":[1]}]},{"keyword":"When","text":"the slots for 2026-03-02 are listed","values":["2026-03-02"],"pattern":"the slots for {} are listed","slots":[{"value":"2026-03-02","reads":[0]}]},{"keyword":"Then","text":"the 18:00 slot is offered","values":["18:00"],"pattern":"the {} slot is {}","slots":[{"value":"18:00","reads":[0]},{"value":"offered","reads":[]}]}] },
+		{ id: "c", values: {"now":"16:00","slot":"18:00","bookable":"offered"}, steps: [{"keyword":"Given","text":"pickup hours on Mondays from 09:00 to 20:00 with 60-minute slots","values":["09:00","20:00",60],"pattern":"pickup hours on Mondays from {} to {} with {}-minute slots","slots":[{"value":"09:00","reads":[0]},{"value":"20:00","reads":[1]},{"value":60,"reads":[2]}]},{"keyword":"And","text":"a lead time of 2 hours","values":[2],"pattern":"a lead time of {} hours","slots":[{"value":2,"reads":[0]}]},{"keyword":"And","text":"troop time now is 16:00 on 2026-03-02","values":["16:00","2026-03-02"],"pattern":"troop time now is {} on {}","slots":[{"value":"16:00","reads":[0]},{"value":"2026-03-02","reads":[1]}]},{"keyword":"When","text":"the slots for 2026-03-02 are listed","values":["2026-03-02"],"pattern":"the slots for {} are listed","slots":[{"value":"2026-03-02","reads":[0]}]},{"keyword":"Then","text":"the 18:00 slot is offered","values":["18:00"],"pattern":"the {} slot is {}","slots":[{"value":"18:00","reads":[0]},{"value":"offered","reads":[]}]}] },
+		{ id: "d", values: {"now":"16:01","slot":"18:00","bookable":"hidden"}, steps: [{"keyword":"Given","text":"pickup hours on Mondays from 09:00 to 20:00 with 60-minute slots","values":["09:00","20:00",60],"pattern":"pickup hours on Mondays from {} to {} with {}-minute slots","slots":[{"value":"09:00","reads":[0]},{"value":"20:00","reads":[1]},{"value":60,"reads":[2]}]},{"keyword":"And","text":"a lead time of 2 hours","values":[2],"pattern":"a lead time of {} hours","slots":[{"value":2,"reads":[0]}]},{"keyword":"And","text":"troop time now is 16:01 on 2026-03-02","values":["16:01","2026-03-02"],"pattern":"troop time now is {} on {}","slots":[{"value":"16:01","reads":[0]},{"value":"2026-03-02","reads":[1]}]},{"keyword":"When","text":"the slots for 2026-03-02 are listed","values":["2026-03-02"],"pattern":"the slots for {} are listed","slots":[{"value":"2026-03-02","reads":[0]}]},{"keyword":"Then","text":"the 18:00 slot is hidden","values":["18:00"],"pattern":"the {} slot is {}","slots":[{"value":"18:00","reads":[0]},{"value":"hidden","reads":[]}]}] },
 	]
 } as const satisfies ExampleSpec;
 
@@ -85,11 +85,11 @@ export const PICK_LEAD_002 = {
 	title: "A device clock can't move the lead time",
 	layers: ["api"],
 	steps: [
-		{"keyword":"Given","text":"the troop is in \"America/Los_Angeles\"","values":["America/Los_Angeles"]},
-		{"keyword":"And","text":"troop time now is 15:30 on 2026-03-02","values":["15:30","2026-03-02"]},
-		{"keyword":"And","text":"the parent's device reports 00:00 on 2026-03-02","values":["00:00","2026-03-02"]},
-		{"keyword":"When","text":"a parent books the 16:00 slot on 2026-03-02","values":["16:00","2026-03-02"]},
-		{"keyword":"Then","text":"the booking is refused","values":[]},
+		{"keyword":"Given","text":"the troop is in \"America/Los_Angeles\"","values":["America/Los_Angeles"],"pattern":"the troop is in {}","slots":[{"value":"America/Los_Angeles","reads":[0]}]},
+		{"keyword":"And","text":"troop time now is 15:30 on 2026-03-02","values":["15:30","2026-03-02"],"pattern":"troop time now is {} on {}","slots":[{"value":"15:30","reads":[0]},{"value":"2026-03-02","reads":[1]}]},
+		{"keyword":"And","text":"the parent's device reports 00:00 on 2026-03-02","values":["00:00","2026-03-02"],"pattern":"the parent's device reports {} on {}","slots":[{"value":"00:00","reads":[0]},{"value":"2026-03-02","reads":[1]}]},
+		{"keyword":"When","text":"a parent books the 16:00 slot on 2026-03-02","values":["16:00","2026-03-02"],"pattern":"a parent books the {} slot on {}","slots":[{"value":"16:00","reads":[0]},{"value":"2026-03-02","reads":[1]}]},
+		{"keyword":"Then","text":"the booking is refused","values":[],"pattern":"the booking is refused","slots":[]},
 	]
 } as const satisfies ExampleSpec;
 
@@ -103,17 +103,17 @@ export const PICK_HOURS_001 = {
 	title: "Which days have slots",
 	layers: ["unit"],
 	steps: [
-		{"keyword":"Given","text":"pickup hours on Mondays from 09:00 to 11:00 with 60-minute slots","values":["09:00","11:00",60]},
-		{"keyword":"And","text":"2026-03-09 is closed","values":["2026-03-09"]},
-		{"keyword":"And","text":"2026-03-16 has custom hours from 13:00 to 14:00","values":["2026-03-16","13:00","14:00"]},
-		{"keyword":"When","text":"the slots from 2026-03-02 to 2026-03-16 are listed","values":["2026-03-02","2026-03-16"]},
-		{"keyword":"Then","text":"<date> has the slots <slots>","values":[]},
+		{"keyword":"Given","text":"pickup hours on Mondays from 09:00 to 11:00 with 60-minute slots","values":["09:00","11:00",60],"pattern":"pickup hours on Mondays from {} to {} with {}-minute slots","slots":[{"value":"09:00","reads":[0]},{"value":"11:00","reads":[1]},{"value":60,"reads":[2]}]},
+		{"keyword":"And","text":"2026-03-09 is closed","values":["2026-03-09"],"pattern":"{} is closed","slots":[{"value":"2026-03-09","reads":[0]}]},
+		{"keyword":"And","text":"2026-03-16 has custom hours from 13:00 to 14:00","values":["2026-03-16","13:00","14:00"],"pattern":"{} has custom hours from {} to {}","slots":[{"value":"2026-03-16","reads":[0]},{"value":"13:00","reads":[1]},{"value":"14:00","reads":[2]}]},
+		{"keyword":"When","text":"the slots from 2026-03-02 to 2026-03-16 are listed","values":["2026-03-02","2026-03-16"],"pattern":"the slots from {} to {} are listed","slots":[{"value":"2026-03-02","reads":[0]},{"value":"2026-03-16","reads":[1]}]},
+		{"keyword":"Then","text":"<date> has the slots <slots>","values":[],"pattern":"{} has the slots {}","slots":[{"value":"<date>","reads":[]},{"value":"<slots>","reads":[]}]},
 	],
 	rows: [
-		{ id: "a", values: {"date":"2026-03-02","slots":"09:00, 10:00"}, steps: [{"keyword":"Given","text":"pickup hours on Mondays from 09:00 to 11:00 with 60-minute slots","values":["09:00","11:00",60]},{"keyword":"And","text":"2026-03-09 is closed","values":["2026-03-09"]},{"keyword":"And","text":"2026-03-16 has custom hours from 13:00 to 14:00","values":["2026-03-16","13:00","14:00"]},{"keyword":"When","text":"the slots from 2026-03-02 to 2026-03-16 are listed","values":["2026-03-02","2026-03-16"]},{"keyword":"Then","text":"2026-03-02 has the slots 09:00, 10:00","values":["2026-03-02","09:00","10:00"]}] },
-		{ id: "b", values: {"date":"2026-03-03","slots":"none"}, steps: [{"keyword":"Given","text":"pickup hours on Mondays from 09:00 to 11:00 with 60-minute slots","values":["09:00","11:00",60]},{"keyword":"And","text":"2026-03-09 is closed","values":["2026-03-09"]},{"keyword":"And","text":"2026-03-16 has custom hours from 13:00 to 14:00","values":["2026-03-16","13:00","14:00"]},{"keyword":"When","text":"the slots from 2026-03-02 to 2026-03-16 are listed","values":["2026-03-02","2026-03-16"]},{"keyword":"Then","text":"2026-03-03 has the slots none","values":["2026-03-03"]}] },
-		{ id: "c", values: {"date":"2026-03-09","slots":"none"}, steps: [{"keyword":"Given","text":"pickup hours on Mondays from 09:00 to 11:00 with 60-minute slots","values":["09:00","11:00",60]},{"keyword":"And","text":"2026-03-09 is closed","values":["2026-03-09"]},{"keyword":"And","text":"2026-03-16 has custom hours from 13:00 to 14:00","values":["2026-03-16","13:00","14:00"]},{"keyword":"When","text":"the slots from 2026-03-02 to 2026-03-16 are listed","values":["2026-03-02","2026-03-16"]},{"keyword":"Then","text":"2026-03-09 has the slots none","values":["2026-03-09"]}] },
-		{ id: "d", values: {"date":"2026-03-16","slots":"13:00"}, steps: [{"keyword":"Given","text":"pickup hours on Mondays from 09:00 to 11:00 with 60-minute slots","values":["09:00","11:00",60]},{"keyword":"And","text":"2026-03-09 is closed","values":["2026-03-09"]},{"keyword":"And","text":"2026-03-16 has custom hours from 13:00 to 14:00","values":["2026-03-16","13:00","14:00"]},{"keyword":"When","text":"the slots from 2026-03-02 to 2026-03-16 are listed","values":["2026-03-02","2026-03-16"]},{"keyword":"Then","text":"2026-03-16 has the slots 13:00","values":["2026-03-16","13:00"]}] },
+		{ id: "a", values: {"date":"2026-03-02","slots":"09:00, 10:00"}, steps: [{"keyword":"Given","text":"pickup hours on Mondays from 09:00 to 11:00 with 60-minute slots","values":["09:00","11:00",60],"pattern":"pickup hours on Mondays from {} to {} with {}-minute slots","slots":[{"value":"09:00","reads":[0]},{"value":"11:00","reads":[1]},{"value":60,"reads":[2]}]},{"keyword":"And","text":"2026-03-09 is closed","values":["2026-03-09"],"pattern":"{} is closed","slots":[{"value":"2026-03-09","reads":[0]}]},{"keyword":"And","text":"2026-03-16 has custom hours from 13:00 to 14:00","values":["2026-03-16","13:00","14:00"],"pattern":"{} has custom hours from {} to {}","slots":[{"value":"2026-03-16","reads":[0]},{"value":"13:00","reads":[1]},{"value":"14:00","reads":[2]}]},{"keyword":"When","text":"the slots from 2026-03-02 to 2026-03-16 are listed","values":["2026-03-02","2026-03-16"],"pattern":"the slots from {} to {} are listed","slots":[{"value":"2026-03-02","reads":[0]},{"value":"2026-03-16","reads":[1]}]},{"keyword":"Then","text":"2026-03-02 has the slots 09:00, 10:00","values":["2026-03-02","09:00","10:00"],"pattern":"{} has the slots {}","slots":[{"value":"2026-03-02","reads":[0]},{"value":"09:00, 10:00","reads":[1,2]}]}] },
+		{ id: "b", values: {"date":"2026-03-03","slots":"none"}, steps: [{"keyword":"Given","text":"pickup hours on Mondays from 09:00 to 11:00 with 60-minute slots","values":["09:00","11:00",60],"pattern":"pickup hours on Mondays from {} to {} with {}-minute slots","slots":[{"value":"09:00","reads":[0]},{"value":"11:00","reads":[1]},{"value":60,"reads":[2]}]},{"keyword":"And","text":"2026-03-09 is closed","values":["2026-03-09"],"pattern":"{} is closed","slots":[{"value":"2026-03-09","reads":[0]}]},{"keyword":"And","text":"2026-03-16 has custom hours from 13:00 to 14:00","values":["2026-03-16","13:00","14:00"],"pattern":"{} has custom hours from {} to {}","slots":[{"value":"2026-03-16","reads":[0]},{"value":"13:00","reads":[1]},{"value":"14:00","reads":[2]}]},{"keyword":"When","text":"the slots from 2026-03-02 to 2026-03-16 are listed","values":["2026-03-02","2026-03-16"],"pattern":"the slots from {} to {} are listed","slots":[{"value":"2026-03-02","reads":[0]},{"value":"2026-03-16","reads":[1]}]},{"keyword":"Then","text":"2026-03-03 has the slots none","values":["2026-03-03"],"pattern":"{} has the slots {}","slots":[{"value":"2026-03-03","reads":[0]},{"value":"none","reads":[]}]}] },
+		{ id: "c", values: {"date":"2026-03-09","slots":"none"}, steps: [{"keyword":"Given","text":"pickup hours on Mondays from 09:00 to 11:00 with 60-minute slots","values":["09:00","11:00",60],"pattern":"pickup hours on Mondays from {} to {} with {}-minute slots","slots":[{"value":"09:00","reads":[0]},{"value":"11:00","reads":[1]},{"value":60,"reads":[2]}]},{"keyword":"And","text":"2026-03-09 is closed","values":["2026-03-09"],"pattern":"{} is closed","slots":[{"value":"2026-03-09","reads":[0]}]},{"keyword":"And","text":"2026-03-16 has custom hours from 13:00 to 14:00","values":["2026-03-16","13:00","14:00"],"pattern":"{} has custom hours from {} to {}","slots":[{"value":"2026-03-16","reads":[0]},{"value":"13:00","reads":[1]},{"value":"14:00","reads":[2]}]},{"keyword":"When","text":"the slots from 2026-03-02 to 2026-03-16 are listed","values":["2026-03-02","2026-03-16"],"pattern":"the slots from {} to {} are listed","slots":[{"value":"2026-03-02","reads":[0]},{"value":"2026-03-16","reads":[1]}]},{"keyword":"Then","text":"2026-03-09 has the slots none","values":["2026-03-09"],"pattern":"{} has the slots {}","slots":[{"value":"2026-03-09","reads":[0]},{"value":"none","reads":[]}]}] },
+		{ id: "d", values: {"date":"2026-03-16","slots":"13:00"}, steps: [{"keyword":"Given","text":"pickup hours on Mondays from 09:00 to 11:00 with 60-minute slots","values":["09:00","11:00",60],"pattern":"pickup hours on Mondays from {} to {} with {}-minute slots","slots":[{"value":"09:00","reads":[0]},{"value":"11:00","reads":[1]},{"value":60,"reads":[2]}]},{"keyword":"And","text":"2026-03-09 is closed","values":["2026-03-09"],"pattern":"{} is closed","slots":[{"value":"2026-03-09","reads":[0]}]},{"keyword":"And","text":"2026-03-16 has custom hours from 13:00 to 14:00","values":["2026-03-16","13:00","14:00"],"pattern":"{} has custom hours from {} to {}","slots":[{"value":"2026-03-16","reads":[0]},{"value":"13:00","reads":[1]},{"value":"14:00","reads":[2]}]},{"keyword":"When","text":"the slots from 2026-03-02 to 2026-03-16 are listed","values":["2026-03-02","2026-03-16"],"pattern":"the slots from {} to {} are listed","slots":[{"value":"2026-03-02","reads":[0]},{"value":"2026-03-16","reads":[1]}]},{"keyword":"Then","text":"2026-03-16 has the slots 13:00","values":["2026-03-16","13:00"],"pattern":"{} has the slots {}","slots":[{"value":"2026-03-16","reads":[0]},{"value":"13:00","reads":[1]}]}] },
 	]
 } as const satisfies ExampleSpec;
 
@@ -127,9 +127,9 @@ export const PICK_INV_001 = {
 	title: "Booking reserves cookies",
 	layers: ["api"],
 	steps: [
-		{"keyword":"Given","text":"the troop has 50 Thin Mints on hand","values":[50]},
-		{"keyword":"When","text":"a parent books 3 Thin Mints","values":[3]},
-		{"keyword":"Then","text":"the troop has 47 Thin Mints on hand","values":[47]},
+		{"keyword":"Given","text":"the troop has 50 Thin Mints on hand","values":[50],"pattern":"the troop has {} Thin Mints on hand","slots":[{"value":50,"reads":[0]}]},
+		{"keyword":"When","text":"a parent books 3 Thin Mints","values":[3],"pattern":"a parent books {} Thin Mints","slots":[{"value":3,"reads":[0]}]},
+		{"keyword":"Then","text":"the troop has 47 Thin Mints on hand","values":[47],"pattern":"the troop has {} Thin Mints on hand","slots":[{"value":47,"reads":[0]}]},
 	]
 } as const satisfies ExampleSpec;
 
@@ -143,10 +143,10 @@ export const PICK_INV_002 = {
 	title: "Booking more than the troop has",
 	layers: ["api"],
 	steps: [
-		{"keyword":"Given","text":"the troop has 20 Samoas on hand","values":[20]},
-		{"keyword":"When","text":"a parent books 21 Samoas","values":[21]},
-		{"keyword":"Then","text":"the booking is pending","values":[]},
-		{"keyword":"And","text":"the troop has -1 Samoas on hand","values":[-1]},
+		{"keyword":"Given","text":"the troop has 20 Samoas on hand","values":[20],"pattern":"the troop has {} Samoas on hand","slots":[{"value":20,"reads":[0]}]},
+		{"keyword":"When","text":"a parent books 21 Samoas","values":[21],"pattern":"a parent books {} Samoas","slots":[{"value":21,"reads":[0]}]},
+		{"keyword":"Then","text":"the booking is pending","values":[],"pattern":"the booking is pending","slots":[]},
+		{"keyword":"And","text":"the troop has -1 Samoas on hand","values":[-1],"pattern":"the troop has {} Samoas on hand","slots":[{"value":-1,"reads":[0]}]},
 	]
 } as const satisfies ExampleSpec;
 
@@ -160,10 +160,10 @@ export const PICK_INV_003 = {
 	title: "The form warns about a short troop and still books",
 	layers: ["ui"],
 	steps: [
-		{"keyword":"Given","text":"the troop has 5 Samoas on hand","values":[5]},
-		{"keyword":"When","text":"a parent picks 6 Samoas","values":[6]},
-		{"keyword":"Then","text":"the parent sees \"Only 5 on hand, so the troop may be short\"","values":["Only 5 on hand, so the troop may be short"]},
-		{"keyword":"And","text":"the parent can book the pickup","values":[]},
+		{"keyword":"Given","text":"the troop has 5 Samoas on hand","values":[5],"pattern":"the troop has {} Samoas on hand","slots":[{"value":5,"reads":[0]}]},
+		{"keyword":"When","text":"a parent picks 6 Samoas","values":[6],"pattern":"a parent picks {} Samoas","slots":[{"value":6,"reads":[0]}]},
+		{"keyword":"Then","text":"the parent sees \"Only 5 on hand, so the troop may be short\"","values":["Only 5 on hand, so the troop may be short"],"pattern":"the parent sees {}","slots":[{"value":"Only 5 on hand, so the troop may be short","reads":[0]}]},
+		{"keyword":"And","text":"the parent can book the pickup","values":[],"pattern":"the parent can book the pickup","slots":[]},
 	]
 } as const satisfies ExampleSpec;
 
@@ -177,10 +177,10 @@ export const PICK_INV_004 = {
 	title: "Cancelling returns the cookies",
 	layers: ["api"],
 	steps: [
-		{"keyword":"Given","text":"the troop has 50 Thin Mints on hand","values":[50]},
-		{"keyword":"And","text":"a pending booking for 3 Thin Mints","values":[3]},
-		{"keyword":"When","text":"the parent cancels the booking","values":[]},
-		{"keyword":"Then","text":"the troop has 50 Thin Mints on hand","values":[50]},
+		{"keyword":"Given","text":"the troop has 50 Thin Mints on hand","values":[50],"pattern":"the troop has {} Thin Mints on hand","slots":[{"value":50,"reads":[0]}]},
+		{"keyword":"And","text":"a pending booking for 3 Thin Mints","values":[3],"pattern":"a pending booking for {} Thin Mints","slots":[{"value":3,"reads":[0]}]},
+		{"keyword":"When","text":"the parent cancels the booking","values":[],"pattern":"the parent cancels the booking","slots":[]},
+		{"keyword":"Then","text":"the troop has 50 Thin Mints on hand","values":[50],"pattern":"the troop has {} Thin Mints on hand","slots":[{"value":50,"reads":[0]}]},
 	]
 } as const satisfies ExampleSpec;
 
@@ -194,9 +194,9 @@ export const PICK_BOX_001 = {
 	title: "A wrong total from the device is ignored",
 	layers: ["api"],
 	steps: [
-		{"keyword":"Given","text":"a parent's device sends a total of 1 box","values":[1]},
-		{"keyword":"When","text":"the parent books 4 Samoas","values":[4]},
-		{"keyword":"Then","text":"the booking's total is 4 boxes","values":[4]},
+		{"keyword":"Given","text":"a parent's device sends a total of 1 box","values":[1],"pattern":"a parent's device sends a total of {} box","slots":[{"value":1,"reads":[0]}]},
+		{"keyword":"When","text":"the parent books 4 Samoas","values":[4],"pattern":"the parent books {} Samoas","slots":[{"value":4,"reads":[0]}]},
+		{"keyword":"Then","text":"the booking's total is 4 boxes","values":[4],"pattern":"the booking's total is {} boxes","slots":[{"value":4,"reads":[0]}]},
 	]
 } as const satisfies ExampleSpec;
 
@@ -210,15 +210,15 @@ export const PICK_MAIL_001 = {
 	title: "Who gets the confirmation",
 	layers: ["api"],
 	steps: [
-		{"keyword":"Given","text":"volunteer \"Pat Parent\" has the email on file \"pat@example.com\"","values":["Pat Parent","pat@example.com"]},
-		{"keyword":"When","text":"a parent picks volunteer \"Pat Parent\", gives the name <name> and types the email <typed>","values":["Pat Parent"]},
-		{"keyword":"Then","text":"the confirmation goes to <recipient>","values":[]},
-		{"keyword":"And","text":"the response contains no email the parent didn't type","values":[]},
+		{"keyword":"Given","text":"volunteer \"Pat Parent\" has the email on file \"pat@example.com\"","values":["Pat Parent","pat@example.com"],"pattern":"volunteer {} has the email on file {}","slots":[{"value":"Pat Parent","reads":[0]},{"value":"pat@example.com","reads":[1]}]},
+		{"keyword":"When","text":"a parent picks volunteer \"Pat Parent\", gives the name <name> and types the email <typed>","values":["Pat Parent"],"pattern":"a parent picks volunteer {}, gives the name {} and types the email {}","slots":[{"value":"Pat Parent","reads":[0]},{"value":"<name>","reads":[]},{"value":"<typed>","reads":[]}]},
+		{"keyword":"Then","text":"the confirmation goes to <recipient>","values":[],"pattern":"the confirmation goes to {}","slots":[{"value":"<recipient>","reads":[]}]},
+		{"keyword":"And","text":"the response contains no email the parent didn't type","values":[],"pattern":"the response contains no email the parent didn't type","slots":[]},
 	],
 	rows: [
-		{ id: "a", values: {"name":"Pat Parent","typed":"","recipient":"pat@example.com"}, steps: [{"keyword":"Given","text":"volunteer \"Pat Parent\" has the email on file \"pat@example.com\"","values":["Pat Parent","pat@example.com"]},{"keyword":"When","text":"a parent picks volunteer \"Pat Parent\", gives the name \"Pat Parent\" and types the email \"\"","values":["Pat Parent","Pat Parent",""]},{"keyword":"Then","text":"the confirmation goes to \"pat@example.com\"","values":["pat@example.com"]},{"keyword":"And","text":"the response contains no email the parent didn't type","values":[]}] },
-		{ id: "b", values: {"name":"Pat Parent","typed":"new@example.com","recipient":"new@example.com"}, steps: [{"keyword":"Given","text":"volunteer \"Pat Parent\" has the email on file \"pat@example.com\"","values":["Pat Parent","pat@example.com"]},{"keyword":"When","text":"a parent picks volunteer \"Pat Parent\", gives the name \"Pat Parent\" and types the email \"new@example.com\"","values":["Pat Parent","Pat Parent","new@example.com"]},{"keyword":"Then","text":"the confirmation goes to \"new@example.com\"","values":["new@example.com"]},{"keyword":"And","text":"the response contains no email the parent didn't type","values":[]}] },
-		{ id: "c", values: {"name":"Someone Else","typed":"","recipient":"nobody"}, steps: [{"keyword":"Given","text":"volunteer \"Pat Parent\" has the email on file \"pat@example.com\"","values":["Pat Parent","pat@example.com"]},{"keyword":"When","text":"a parent picks volunteer \"Pat Parent\", gives the name \"Someone Else\" and types the email \"\"","values":["Pat Parent","Someone Else",""]},{"keyword":"Then","text":"the confirmation goes to nobody","values":[]},{"keyword":"And","text":"the response contains no email the parent didn't type","values":[]}] },
+		{ id: "a", values: {"name":"Pat Parent","typed":"","recipient":"pat@example.com"}, steps: [{"keyword":"Given","text":"volunteer \"Pat Parent\" has the email on file \"pat@example.com\"","values":["Pat Parent","pat@example.com"],"pattern":"volunteer {} has the email on file {}","slots":[{"value":"Pat Parent","reads":[0]},{"value":"pat@example.com","reads":[1]}]},{"keyword":"When","text":"a parent picks volunteer \"Pat Parent\", gives the name \"Pat Parent\" and types the email \"\"","values":["Pat Parent","Pat Parent",""],"pattern":"a parent picks volunteer {}, gives the name {} and types the email {}","slots":[{"value":"Pat Parent","reads":[0]},{"value":"Pat Parent","reads":[1]},{"value":"","reads":[2]}]},{"keyword":"Then","text":"the confirmation goes to \"pat@example.com\"","values":["pat@example.com"],"pattern":"the confirmation goes to {}","slots":[{"value":"pat@example.com","reads":[0]}]},{"keyword":"And","text":"the response contains no email the parent didn't type","values":[],"pattern":"the response contains no email the parent didn't type","slots":[]}] },
+		{ id: "b", values: {"name":"Pat Parent","typed":"new@example.com","recipient":"new@example.com"}, steps: [{"keyword":"Given","text":"volunteer \"Pat Parent\" has the email on file \"pat@example.com\"","values":["Pat Parent","pat@example.com"],"pattern":"volunteer {} has the email on file {}","slots":[{"value":"Pat Parent","reads":[0]},{"value":"pat@example.com","reads":[1]}]},{"keyword":"When","text":"a parent picks volunteer \"Pat Parent\", gives the name \"Pat Parent\" and types the email \"new@example.com\"","values":["Pat Parent","Pat Parent","new@example.com"],"pattern":"a parent picks volunteer {}, gives the name {} and types the email {}","slots":[{"value":"Pat Parent","reads":[0]},{"value":"Pat Parent","reads":[1]},{"value":"new@example.com","reads":[2]}]},{"keyword":"Then","text":"the confirmation goes to \"new@example.com\"","values":["new@example.com"],"pattern":"the confirmation goes to {}","slots":[{"value":"new@example.com","reads":[0]}]},{"keyword":"And","text":"the response contains no email the parent didn't type","values":[],"pattern":"the response contains no email the parent didn't type","slots":[]}] },
+		{ id: "c", values: {"name":"Someone Else","typed":"","recipient":"nobody"}, steps: [{"keyword":"Given","text":"volunteer \"Pat Parent\" has the email on file \"pat@example.com\"","values":["Pat Parent","pat@example.com"],"pattern":"volunteer {} has the email on file {}","slots":[{"value":"Pat Parent","reads":[0]},{"value":"pat@example.com","reads":[1]}]},{"keyword":"When","text":"a parent picks volunteer \"Pat Parent\", gives the name \"Someone Else\" and types the email \"\"","values":["Pat Parent","Someone Else",""],"pattern":"a parent picks volunteer {}, gives the name {} and types the email {}","slots":[{"value":"Pat Parent","reads":[0]},{"value":"Someone Else","reads":[1]},{"value":"","reads":[2]}]},{"keyword":"Then","text":"the confirmation goes to nobody","values":[],"pattern":"the confirmation goes to {}","slots":[{"value":"nobody","reads":[]}]},{"keyword":"And","text":"the response contains no email the parent didn't type","values":[],"pattern":"the response contains no email the parent didn't type","slots":[]}] },
 	]
 } as const satisfies ExampleSpec;
 
@@ -232,15 +232,15 @@ export const PICK_CHANGE_001 = {
 	title: "Changes by booking status",
 	layers: ["api"],
 	steps: [
-		{"keyword":"Given","text":"a booking that is <status>","values":[]},
-		{"keyword":"When","text":"the parent <action>","values":[]},
-		{"keyword":"Then","text":"the change is <outcome>","values":[]},
+		{"keyword":"Given","text":"a booking that is <status>","values":[],"pattern":"a booking that is {}","slots":[{"value":"<status>","reads":[]}]},
+		{"keyword":"When","text":"the parent <action>","values":[],"pattern":"the parent {}","slots":[{"value":"<action>","reads":[]}]},
+		{"keyword":"Then","text":"the change is <outcome>","values":[],"pattern":"the change is {}","slots":[{"value":"<outcome>","reads":[]}]},
 	],
 	rows: [
-		{ id: "a", values: {"status":"pending","action":"cancels it","outcome":"accepted"}, steps: [{"keyword":"Given","text":"a booking that is pending","values":[]},{"keyword":"When","text":"the parent \"cancels it\"","values":["cancels it"]},{"keyword":"Then","text":"the change is accepted","values":[]}] },
-		{ id: "b", values: {"status":"cancelled","action":"cancels it","outcome":"refused"}, steps: [{"keyword":"Given","text":"a booking that is cancelled","values":[]},{"keyword":"When","text":"the parent \"cancels it\"","values":["cancels it"]},{"keyword":"Then","text":"the change is refused","values":[]}] },
-		{ id: "c", values: {"status":"cancelled","action":"changes its cookies","outcome":"refused"}, steps: [{"keyword":"Given","text":"a booking that is cancelled","values":[]},{"keyword":"When","text":"the parent \"changes its cookies\"","values":["changes its cookies"]},{"keyword":"Then","text":"the change is refused","values":[]}] },
-		{ id: "d", values: {"status":"completed","action":"changes its cookies","outcome":"refused"}, steps: [{"keyword":"Given","text":"a booking that is completed","values":[]},{"keyword":"When","text":"the parent \"changes its cookies\"","values":["changes its cookies"]},{"keyword":"Then","text":"the change is refused","values":[]}] },
+		{ id: "a", values: {"status":"pending","action":"cancels it","outcome":"accepted"}, steps: [{"keyword":"Given","text":"a booking that is pending","values":[],"pattern":"a booking that is {}","slots":[{"value":"pending","reads":[]}]},{"keyword":"When","text":"the parent \"cancels it\"","values":["cancels it"],"pattern":"the parent {}","slots":[{"value":"cancels it","reads":[0]}]},{"keyword":"Then","text":"the change is accepted","values":[],"pattern":"the change is {}","slots":[{"value":"accepted","reads":[]}]}] },
+		{ id: "b", values: {"status":"cancelled","action":"cancels it","outcome":"refused"}, steps: [{"keyword":"Given","text":"a booking that is cancelled","values":[],"pattern":"a booking that is {}","slots":[{"value":"cancelled","reads":[]}]},{"keyword":"When","text":"the parent \"cancels it\"","values":["cancels it"],"pattern":"the parent {}","slots":[{"value":"cancels it","reads":[0]}]},{"keyword":"Then","text":"the change is refused","values":[],"pattern":"the change is {}","slots":[{"value":"refused","reads":[]}]}] },
+		{ id: "c", values: {"status":"cancelled","action":"changes its cookies","outcome":"refused"}, steps: [{"keyword":"Given","text":"a booking that is cancelled","values":[],"pattern":"a booking that is {}","slots":[{"value":"cancelled","reads":[]}]},{"keyword":"When","text":"the parent \"changes its cookies\"","values":["changes its cookies"],"pattern":"the parent {}","slots":[{"value":"changes its cookies","reads":[0]}]},{"keyword":"Then","text":"the change is refused","values":[],"pattern":"the change is {}","slots":[{"value":"refused","reads":[]}]}] },
+		{ id: "d", values: {"status":"completed","action":"changes its cookies","outcome":"refused"}, steps: [{"keyword":"Given","text":"a booking that is completed","values":[],"pattern":"a booking that is {}","slots":[{"value":"completed","reads":[]}]},{"keyword":"When","text":"the parent \"changes its cookies\"","values":["changes its cookies"],"pattern":"the parent {}","slots":[{"value":"changes its cookies","reads":[0]}]},{"keyword":"Then","text":"the change is refused","values":[],"pattern":"the change is {}","slots":[{"value":"refused","reads":[]}]}] },
 	]
 } as const satisfies ExampleSpec;
 
@@ -254,9 +254,9 @@ export const PICK_MOVE_001 = {
 	title: "Changing cookies inside a full slot",
 	layers: ["api"],
 	steps: [
-		{"keyword":"Given","text":"the 10:00 slot tomorrow has 2 seats and 2 active bookings, one of them the parent's","values":["10:00",2,2]},
-		{"keyword":"When","text":"the parent changes its cookies","values":[]},
-		{"keyword":"Then","text":"the change is accepted","values":[]},
+		{"keyword":"Given","text":"the 10:00 slot tomorrow has 2 seats and 2 active bookings, one of them the parent's","values":["10:00",2,2],"pattern":"the {} slot tomorrow has {} seats and {} active bookings, one of them the parent's","slots":[{"value":"10:00","reads":[0]},{"value":2,"reads":[1]},{"value":2,"reads":[2]}]},
+		{"keyword":"When","text":"the parent changes its cookies","values":[],"pattern":"the parent changes its cookies","slots":[]},
+		{"keyword":"Then","text":"the change is accepted","values":[],"pattern":"the change is accepted","slots":[]},
 	]
 } as const satisfies ExampleSpec;
 
@@ -270,11 +270,11 @@ export const PICK_MOVE_002 = {
 	title: "Moving into a full slot",
 	layers: ["api"],
 	steps: [
-		{"keyword":"Given","text":"the 11:00 slot tomorrow has 2 seats and 2 active bookings","values":["11:00",2,2]},
-		{"keyword":"And","text":"the parent's booking is in the 10:00 slot tomorrow","values":["10:00"]},
-		{"keyword":"When","text":"the parent moves it to the 11:00 slot tomorrow","values":["11:00"]},
-		{"keyword":"Then","text":"the change is refused","values":[]},
-		{"keyword":"And","text":"the booking is still in the 10:00 slot tomorrow","values":["10:00"]},
+		{"keyword":"Given","text":"the 11:00 slot tomorrow has 2 seats and 2 active bookings","values":["11:00",2,2],"pattern":"the {} slot tomorrow has {} seats and {} active bookings","slots":[{"value":"11:00","reads":[0]},{"value":2,"reads":[1]},{"value":2,"reads":[2]}]},
+		{"keyword":"And","text":"the parent's booking is in the 10:00 slot tomorrow","values":["10:00"],"pattern":"the parent's booking is in the {} slot tomorrow","slots":[{"value":"10:00","reads":[0]}]},
+		{"keyword":"When","text":"the parent moves it to the 11:00 slot tomorrow","values":["11:00"],"pattern":"the parent moves it to the {} slot tomorrow","slots":[{"value":"11:00","reads":[0]}]},
+		{"keyword":"Then","text":"the change is refused","values":[],"pattern":"the change is refused","slots":[]},
+		{"keyword":"And","text":"the booking is still in the 10:00 slot tomorrow","values":["10:00"],"pattern":"the booking is still in the {} slot tomorrow","slots":[{"value":"10:00","reads":[0]}]},
 	]
 } as const satisfies ExampleSpec;
 

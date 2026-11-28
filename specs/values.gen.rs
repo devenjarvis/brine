@@ -2,9 +2,9 @@
 // Money values are integer cents; dates and times are the strings written in the spec.
 // Use it from a test with `include!("<path to>/values.gen.rs");`, then `val::<ID>`.
 
-#[allow(dead_code)]
+#[allow(dead_code, unused_imports)]
 pub mod val {
-    use ::exemplar_test::spec::{ExampleSpec, Keyword, RowSpec, RuleSpec, StepSpec, Value};
+    use ::exemplar_test::spec::{ExampleSpec, Keyword, RowSpec, RuleSpec, SlotSpec, StepSpec, Value};
 
     /// VAL-ORDER-001: Values of each kind, in order
     pub const VAL_ORDER_001: ExampleSpec = ExampleSpec {
@@ -16,54 +16,54 @@ pub mod val {
         title: "Values of each kind, in order",
         layers: &["core"],
         steps: &[
-            StepSpec { keyword: Keyword::Given, text: "the step text <text>", values: &[] },
-            StepSpec { keyword: Keyword::When, text: "its values are read", values: &[] },
-            StepSpec { keyword: Keyword::Then, text: "they are <values>", values: &[] },
+            StepSpec { keyword: Keyword::Given, text: "the step text <text>", values: &[], pattern: "the step text {}", slots: &[SlotSpec { value: Value::String("<text>"), reads: &[] }] },
+            StepSpec { keyword: Keyword::When, text: "its values are read", values: &[], pattern: "its values are read", slots: &[] },
+            StepSpec { keyword: Keyword::Then, text: "they are <values>", values: &[], pattern: "they are {}", slots: &[SlotSpec { value: Value::String("<values>"), reads: &[] }] },
         ],
         rows: Some(&[
             RowSpec {
                 id: "a",
                 values: &[("text", Value::String("the troop has 20 Samoas")), ("values", Value::String("number 20"))],
                 steps: &[
-                    StepSpec { keyword: Keyword::Given, text: "the step text \"the troop has 20 Samoas\"", values: &[Value::String("the troop has 20 Samoas")] },
-                    StepSpec { keyword: Keyword::When, text: "its values are read", values: &[] },
-                    StepSpec { keyword: Keyword::Then, text: "they are \"number 20\"", values: &[Value::String("number 20")] },
+                    StepSpec { keyword: Keyword::Given, text: "the step text \"the troop has 20 Samoas\"", values: &[Value::String("the troop has 20 Samoas")], pattern: "the step text {}", slots: &[SlotSpec { value: Value::String("the troop has 20 Samoas"), reads: &[0] }] },
+                    StepSpec { keyword: Keyword::When, text: "its values are read", values: &[], pattern: "its values are read", slots: &[] },
+                    StepSpec { keyword: Keyword::Then, text: "they are \"number 20\"", values: &[Value::String("number 20")], pattern: "they are {}", slots: &[SlotSpec { value: Value::String("number 20"), reads: &[0] }] },
                 ],
             },
             RowSpec {
                 id: "b",
                 values: &[("text", Value::String("pick up at 15:30 on 2026-03-02")), ("values", Value::String("time 15:30; date 2026-03-02"))],
                 steps: &[
-                    StepSpec { keyword: Keyword::Given, text: "the step text \"pick up at 15:30 on 2026-03-02\"", values: &[Value::String("pick up at 15:30 on 2026-03-02")] },
-                    StepSpec { keyword: Keyword::When, text: "its values are read", values: &[] },
-                    StepSpec { keyword: Keyword::Then, text: "they are \"time 15:30; date 2026-03-02\"", values: &[Value::String("time 15:30; date 2026-03-02")] },
+                    StepSpec { keyword: Keyword::Given, text: "the step text \"pick up at 15:30 on 2026-03-02\"", values: &[Value::String("pick up at 15:30 on 2026-03-02")], pattern: "the step text {}", slots: &[SlotSpec { value: Value::String("pick up at 15:30 on 2026-03-02"), reads: &[0] }] },
+                    StepSpec { keyword: Keyword::When, text: "its values are read", values: &[], pattern: "its values are read", slots: &[] },
+                    StepSpec { keyword: Keyword::Then, text: "they are \"time 15:30; date 2026-03-02\"", values: &[Value::String("time 15:30; date 2026-03-02")], pattern: "they are {}", slots: &[SlotSpec { value: Value::String("time 15:30; date 2026-03-02"), reads: &[0] }] },
                 ],
             },
             RowSpec {
                 id: "c",
                 values: &[("text", Value::String("on 2026-03-02 at 15:30 for 3 boxes")), ("values", Value::String("date 2026-03-02; time 15:30; number 3"))],
                 steps: &[
-                    StepSpec { keyword: Keyword::Given, text: "the step text \"on 2026-03-02 at 15:30 for 3 boxes\"", values: &[Value::String("on 2026-03-02 at 15:30 for 3 boxes")] },
-                    StepSpec { keyword: Keyword::When, text: "its values are read", values: &[] },
-                    StepSpec { keyword: Keyword::Then, text: "they are \"date 2026-03-02; time 15:30; number 3\"", values: &[Value::String("date 2026-03-02; time 15:30; number 3")] },
+                    StepSpec { keyword: Keyword::Given, text: "the step text \"on 2026-03-02 at 15:30 for 3 boxes\"", values: &[Value::String("on 2026-03-02 at 15:30 for 3 boxes")], pattern: "the step text {}", slots: &[SlotSpec { value: Value::String("on 2026-03-02 at 15:30 for 3 boxes"), reads: &[0] }] },
+                    StepSpec { keyword: Keyword::When, text: "its values are read", values: &[], pattern: "its values are read", slots: &[] },
+                    StepSpec { keyword: Keyword::Then, text: "they are \"date 2026-03-02; time 15:30; number 3\"", values: &[Value::String("date 2026-03-02; time 15:30; number 3")], pattern: "they are {}", slots: &[SlotSpec { value: Value::String("date 2026-03-02; time 15:30; number 3"), reads: &[0] }] },
                 ],
             },
             RowSpec {
                 id: "d",
                 values: &[("text", Value::String("a box costs $6 and weighs 2.5 ounces")), ("values", Value::String("money 600; number 2.5"))],
                 steps: &[
-                    StepSpec { keyword: Keyword::Given, text: "the step text \"a box costs $6 and weighs 2.5 ounces\"", values: &[Value::String("a box costs $6 and weighs 2.5 ounces")] },
-                    StepSpec { keyword: Keyword::When, text: "its values are read", values: &[] },
-                    StepSpec { keyword: Keyword::Then, text: "they are \"money 600; number 2.5\"", values: &[Value::String("money 600; number 2.5")] },
+                    StepSpec { keyword: Keyword::Given, text: "the step text \"a box costs $6 and weighs 2.5 ounces\"", values: &[Value::String("a box costs $6 and weighs 2.5 ounces")], pattern: "the step text {}", slots: &[SlotSpec { value: Value::String("a box costs $6 and weighs 2.5 ounces"), reads: &[0] }] },
+                    StepSpec { keyword: Keyword::When, text: "its values are read", values: &[], pattern: "its values are read", slots: &[] },
+                    StepSpec { keyword: Keyword::Then, text: "they are \"money 600; number 2.5\"", values: &[Value::String("money 600; number 2.5")], pattern: "they are {}", slots: &[SlotSpec { value: Value::String("money 600; number 2.5"), reads: &[0] }] },
                 ],
             },
             RowSpec {
                 id: "e",
                 values: &[("text", Value::String("no values here")), ("values", Value::String(""))],
                 steps: &[
-                    StepSpec { keyword: Keyword::Given, text: "the step text \"no values here\"", values: &[Value::String("no values here")] },
-                    StepSpec { keyword: Keyword::When, text: "its values are read", values: &[] },
-                    StepSpec { keyword: Keyword::Then, text: "they are \"\"", values: &[Value::String("")] },
+                    StepSpec { keyword: Keyword::Given, text: "the step text \"no values here\"", values: &[Value::String("no values here")], pattern: "the step text {}", slots: &[SlotSpec { value: Value::String("no values here"), reads: &[0] }] },
+                    StepSpec { keyword: Keyword::When, text: "its values are read", values: &[], pattern: "its values are read", slots: &[] },
+                    StepSpec { keyword: Keyword::Then, text: "they are \"\"", values: &[Value::String("")], pattern: "they are {}", slots: &[SlotSpec { value: Value::String(""), reads: &[0] }] },
                 ],
             },
         ]),
@@ -79,45 +79,45 @@ pub mod val {
         title: "Money amounts in cents",
         layers: &["core"],
         steps: &[
-            StepSpec { keyword: Keyword::Given, text: "the step text <text>", values: &[] },
-            StepSpec { keyword: Keyword::When, text: "its values are read", values: &[] },
-            StepSpec { keyword: Keyword::Then, text: "they are <values>", values: &[] },
+            StepSpec { keyword: Keyword::Given, text: "the step text <text>", values: &[], pattern: "the step text {}", slots: &[SlotSpec { value: Value::String("<text>"), reads: &[] }] },
+            StepSpec { keyword: Keyword::When, text: "its values are read", values: &[], pattern: "its values are read", slots: &[] },
+            StepSpec { keyword: Keyword::Then, text: "they are <values>", values: &[], pattern: "they are {}", slots: &[SlotSpec { value: Value::String("<values>"), reads: &[] }] },
         ],
         rows: Some(&[
             RowSpec {
                 id: "a",
                 values: &[("text", Value::String("for $22.50")), ("values", Value::String("money 2250"))],
                 steps: &[
-                    StepSpec { keyword: Keyword::Given, text: "the step text \"for $22.50\"", values: &[Value::String("for $22.50")] },
-                    StepSpec { keyword: Keyword::When, text: "its values are read", values: &[] },
-                    StepSpec { keyword: Keyword::Then, text: "they are \"money 2250\"", values: &[Value::String("money 2250")] },
+                    StepSpec { keyword: Keyword::Given, text: "the step text \"for $22.50\"", values: &[Value::String("for $22.50")], pattern: "the step text {}", slots: &[SlotSpec { value: Value::String("for $22.50"), reads: &[0] }] },
+                    StepSpec { keyword: Keyword::When, text: "its values are read", values: &[], pattern: "its values are read", slots: &[] },
+                    StepSpec { keyword: Keyword::Then, text: "they are \"money 2250\"", values: &[Value::String("money 2250")], pattern: "they are {}", slots: &[SlotSpec { value: Value::String("money 2250"), reads: &[0] }] },
                 ],
             },
             RowSpec {
                 id: "b",
                 values: &[("text", Value::String("for $6")), ("values", Value::String("money 600"))],
                 steps: &[
-                    StepSpec { keyword: Keyword::Given, text: "the step text \"for $6\"", values: &[Value::String("for $6")] },
-                    StepSpec { keyword: Keyword::When, text: "its values are read", values: &[] },
-                    StepSpec { keyword: Keyword::Then, text: "they are \"money 600\"", values: &[Value::String("money 600")] },
+                    StepSpec { keyword: Keyword::Given, text: "the step text \"for $6\"", values: &[Value::String("for $6")], pattern: "the step text {}", slots: &[SlotSpec { value: Value::String("for $6"), reads: &[0] }] },
+                    StepSpec { keyword: Keyword::When, text: "its values are read", values: &[], pattern: "its values are read", slots: &[] },
+                    StepSpec { keyword: Keyword::Then, text: "they are \"money 600\"", values: &[Value::String("money 600")], pattern: "they are {}", slots: &[SlotSpec { value: Value::String("money 600"), reads: &[0] }] },
                 ],
             },
             RowSpec {
                 id: "c",
                 values: &[("text", Value::String("owes -$1.5")), ("values", Value::String("money -150"))],
                 steps: &[
-                    StepSpec { keyword: Keyword::Given, text: "the step text \"owes -$1.5\"", values: &[Value::String("owes -$1.5")] },
-                    StepSpec { keyword: Keyword::When, text: "its values are read", values: &[] },
-                    StepSpec { keyword: Keyword::Then, text: "they are \"money -150\"", values: &[Value::String("money -150")] },
+                    StepSpec { keyword: Keyword::Given, text: "the step text \"owes -$1.5\"", values: &[Value::String("owes -$1.5")], pattern: "the step text {}", slots: &[SlotSpec { value: Value::String("owes -$1.5"), reads: &[0] }] },
+                    StepSpec { keyword: Keyword::When, text: "its values are read", values: &[], pattern: "its values are read", slots: &[] },
+                    StepSpec { keyword: Keyword::Then, text: "they are \"money -150\"", values: &[Value::String("money -150")], pattern: "they are {}", slots: &[SlotSpec { value: Value::String("money -150"), reads: &[0] }] },
                 ],
             },
             RowSpec {
                 id: "d",
                 values: &[("text", Value::String("costs $0.05")), ("values", Value::String("money 5"))],
                 steps: &[
-                    StepSpec { keyword: Keyword::Given, text: "the step text \"costs $0.05\"", values: &[Value::String("costs $0.05")] },
-                    StepSpec { keyword: Keyword::When, text: "its values are read", values: &[] },
-                    StepSpec { keyword: Keyword::Then, text: "they are \"money 5\"", values: &[Value::String("money 5")] },
+                    StepSpec { keyword: Keyword::Given, text: "the step text \"costs $0.05\"", values: &[Value::String("costs $0.05")], pattern: "the step text {}", slots: &[SlotSpec { value: Value::String("costs $0.05"), reads: &[0] }] },
+                    StepSpec { keyword: Keyword::When, text: "its values are read", values: &[], pattern: "its values are read", slots: &[] },
+                    StepSpec { keyword: Keyword::Then, text: "they are \"money 5\"", values: &[Value::String("money 5")], pattern: "they are {}", slots: &[SlotSpec { value: Value::String("money 5"), reads: &[0] }] },
                 ],
             },
         ]),
@@ -133,45 +133,45 @@ pub mod val {
         title: "Hyphens and minus signs",
         layers: &["core"],
         steps: &[
-            StepSpec { keyword: Keyword::Given, text: "the step text <text>", values: &[] },
-            StepSpec { keyword: Keyword::When, text: "its values are read", values: &[] },
-            StepSpec { keyword: Keyword::Then, text: "they are <values>", values: &[] },
+            StepSpec { keyword: Keyword::Given, text: "the step text <text>", values: &[], pattern: "the step text {}", slots: &[SlotSpec { value: Value::String("<text>"), reads: &[] }] },
+            StepSpec { keyword: Keyword::When, text: "its values are read", values: &[], pattern: "its values are read", slots: &[] },
+            StepSpec { keyword: Keyword::Then, text: "they are <values>", values: &[], pattern: "they are {}", slots: &[SlotSpec { value: Value::String("<values>"), reads: &[] }] },
         ],
         rows: Some(&[
             RowSpec {
                 id: "a",
                 values: &[("text", Value::String("10-12 items")), ("values", Value::String("number 10; number 12"))],
                 steps: &[
-                    StepSpec { keyword: Keyword::Given, text: "the step text \"10-12 items\"", values: &[Value::String("10-12 items")] },
-                    StepSpec { keyword: Keyword::When, text: "its values are read", values: &[] },
-                    StepSpec { keyword: Keyword::Then, text: "they are \"number 10; number 12\"", values: &[Value::String("number 10; number 12")] },
+                    StepSpec { keyword: Keyword::Given, text: "the step text \"10-12 items\"", values: &[Value::String("10-12 items")], pattern: "the step text {}", slots: &[SlotSpec { value: Value::String("10-12 items"), reads: &[0] }] },
+                    StepSpec { keyword: Keyword::When, text: "its values are read", values: &[], pattern: "its values are read", slots: &[] },
+                    StepSpec { keyword: Keyword::Then, text: "they are \"number 10; number 12\"", values: &[Value::String("number 10; number 12")], pattern: "they are {}", slots: &[SlotSpec { value: Value::String("number 10; number 12"), reads: &[0] }] },
                 ],
             },
             RowSpec {
                 id: "b",
                 values: &[("text", Value::String("a 60-minute slot")), ("values", Value::String("number 60"))],
                 steps: &[
-                    StepSpec { keyword: Keyword::Given, text: "the step text \"a 60-minute slot\"", values: &[Value::String("a 60-minute slot")] },
-                    StepSpec { keyword: Keyword::When, text: "its values are read", values: &[] },
-                    StepSpec { keyword: Keyword::Then, text: "they are \"number 60\"", values: &[Value::String("number 60")] },
+                    StepSpec { keyword: Keyword::Given, text: "the step text \"a 60-minute slot\"", values: &[Value::String("a 60-minute slot")], pattern: "the step text {}", slots: &[SlotSpec { value: Value::String("a 60-minute slot"), reads: &[0] }] },
+                    StepSpec { keyword: Keyword::When, text: "its values are read", values: &[], pattern: "its values are read", slots: &[] },
+                    StepSpec { keyword: Keyword::Then, text: "they are \"number 60\"", values: &[Value::String("number 60")], pattern: "they are {}", slots: &[SlotSpec { value: Value::String("number 60"), reads: &[0] }] },
                 ],
             },
             RowSpec {
                 id: "c",
                 values: &[("text", Value::String("the troop has -1")), ("values", Value::String("number -1"))],
                 steps: &[
-                    StepSpec { keyword: Keyword::Given, text: "the step text \"the troop has -1\"", values: &[Value::String("the troop has -1")] },
-                    StepSpec { keyword: Keyword::When, text: "its values are read", values: &[] },
-                    StepSpec { keyword: Keyword::Then, text: "they are \"number -1\"", values: &[Value::String("number -1")] },
+                    StepSpec { keyword: Keyword::Given, text: "the step text \"the troop has -1\"", values: &[Value::String("the troop has -1")], pattern: "the step text {}", slots: &[SlotSpec { value: Value::String("the troop has -1"), reads: &[0] }] },
+                    StepSpec { keyword: Keyword::When, text: "its values are read", values: &[], pattern: "its values are read", slots: &[] },
+                    StepSpec { keyword: Keyword::Then, text: "they are \"number -1\"", values: &[Value::String("number -1")], pattern: "they are {}", slots: &[SlotSpec { value: Value::String("number -1"), reads: &[0] }] },
                 ],
             },
             RowSpec {
                 id: "d",
                 values: &[("text", Value::String("from $5-$8")), ("values", Value::String("money 500; money 800"))],
                 steps: &[
-                    StepSpec { keyword: Keyword::Given, text: "the step text \"from $5-$8\"", values: &[Value::String("from $5-$8")] },
-                    StepSpec { keyword: Keyword::When, text: "its values are read", values: &[] },
-                    StepSpec { keyword: Keyword::Then, text: "they are \"money 500; money 800\"", values: &[Value::String("money 500; money 800")] },
+                    StepSpec { keyword: Keyword::Given, text: "the step text \"from $5-$8\"", values: &[Value::String("from $5-$8")], pattern: "the step text {}", slots: &[SlotSpec { value: Value::String("from $5-$8"), reads: &[0] }] },
+                    StepSpec { keyword: Keyword::When, text: "its values are read", values: &[], pattern: "its values are read", slots: &[] },
+                    StepSpec { keyword: Keyword::Then, text: "they are \"money 500; money 800\"", values: &[Value::String("money 500; money 800")], pattern: "they are {}", slots: &[SlotSpec { value: Value::String("money 500; money 800"), reads: &[0] }] },
                 ],
             },
         ]),
@@ -187,45 +187,45 @@ pub mod val {
         title: "Commas in numbers",
         layers: &["core"],
         steps: &[
-            StepSpec { keyword: Keyword::Given, text: "the step text <text>", values: &[] },
-            StepSpec { keyword: Keyword::When, text: "its values are read", values: &[] },
-            StepSpec { keyword: Keyword::Then, text: "they are <values>", values: &[] },
+            StepSpec { keyword: Keyword::Given, text: "the step text <text>", values: &[], pattern: "the step text {}", slots: &[SlotSpec { value: Value::String("<text>"), reads: &[] }] },
+            StepSpec { keyword: Keyword::When, text: "its values are read", values: &[], pattern: "its values are read", slots: &[] },
+            StepSpec { keyword: Keyword::Then, text: "they are <values>", values: &[], pattern: "they are {}", slots: &[SlotSpec { value: Value::String("<values>"), reads: &[] }] },
         ],
         rows: Some(&[
             RowSpec {
                 id: "a",
                 values: &[("text", Value::String("$1,000")), ("values", Value::String("money 100000"))],
                 steps: &[
-                    StepSpec { keyword: Keyword::Given, text: "the step text \"$1,000\"", values: &[Value::String("$1,000")] },
-                    StepSpec { keyword: Keyword::When, text: "its values are read", values: &[] },
-                    StepSpec { keyword: Keyword::Then, text: "they are \"money 100000\"", values: &[Value::String("money 100000")] },
+                    StepSpec { keyword: Keyword::Given, text: "the step text \"$1,000\"", values: &[Value::String("$1,000")], pattern: "the step text {}", slots: &[SlotSpec { value: Value::String("$1,000"), reads: &[0] }] },
+                    StepSpec { keyword: Keyword::When, text: "its values are read", values: &[], pattern: "its values are read", slots: &[] },
+                    StepSpec { keyword: Keyword::Then, text: "they are \"money 100000\"", values: &[Value::String("money 100000")], pattern: "they are {}", slots: &[SlotSpec { value: Value::String("money 100000"), reads: &[0] }] },
                 ],
             },
             RowSpec {
                 id: "b",
                 values: &[("text", Value::String("1,234,567")), ("values", Value::String("number 1234567"))],
                 steps: &[
-                    StepSpec { keyword: Keyword::Given, text: "the step text \"1,234,567\"", values: &[Value::String("1,234,567")] },
-                    StepSpec { keyword: Keyword::When, text: "its values are read", values: &[] },
-                    StepSpec { keyword: Keyword::Then, text: "they are \"number 1234567\"", values: &[Value::String("number 1234567")] },
+                    StepSpec { keyword: Keyword::Given, text: "the step text \"1,234,567\"", values: &[Value::String("1,234,567")], pattern: "the step text {}", slots: &[SlotSpec { value: Value::String("1,234,567"), reads: &[0] }] },
+                    StepSpec { keyword: Keyword::When, text: "its values are read", values: &[], pattern: "its values are read", slots: &[] },
+                    StepSpec { keyword: Keyword::Then, text: "they are \"number 1234567\"", values: &[Value::String("number 1234567")], pattern: "they are {}", slots: &[SlotSpec { value: Value::String("number 1234567"), reads: &[0] }] },
                 ],
             },
             RowSpec {
                 id: "c",
                 values: &[("text", Value::String("1,23")), ("values", Value::String("number 1; number 23"))],
                 steps: &[
-                    StepSpec { keyword: Keyword::Given, text: "the step text \"1,23\"", values: &[Value::String("1,23")] },
-                    StepSpec { keyword: Keyword::When, text: "its values are read", values: &[] },
-                    StepSpec { keyword: Keyword::Then, text: "they are \"number 1; number 23\"", values: &[Value::String("number 1; number 23")] },
+                    StepSpec { keyword: Keyword::Given, text: "the step text \"1,23\"", values: &[Value::String("1,23")], pattern: "the step text {}", slots: &[SlotSpec { value: Value::String("1,23"), reads: &[0] }] },
+                    StepSpec { keyword: Keyword::When, text: "its values are read", values: &[], pattern: "its values are read", slots: &[] },
+                    StepSpec { keyword: Keyword::Then, text: "they are \"number 1; number 23\"", values: &[Value::String("number 1; number 23")], pattern: "they are {}", slots: &[SlotSpec { value: Value::String("number 1; number 23"), reads: &[0] }] },
                 ],
             },
             RowSpec {
                 id: "d",
                 values: &[("text", Value::String("1, 2")), ("values", Value::String("number 1; number 2"))],
                 steps: &[
-                    StepSpec { keyword: Keyword::Given, text: "the step text \"1, 2\"", values: &[Value::String("1, 2")] },
-                    StepSpec { keyword: Keyword::When, text: "its values are read", values: &[] },
-                    StepSpec { keyword: Keyword::Then, text: "they are \"number 1; number 2\"", values: &[Value::String("number 1; number 2")] },
+                    StepSpec { keyword: Keyword::Given, text: "the step text \"1, 2\"", values: &[Value::String("1, 2")], pattern: "the step text {}", slots: &[SlotSpec { value: Value::String("1, 2"), reads: &[0] }] },
+                    StepSpec { keyword: Keyword::When, text: "its values are read", values: &[], pattern: "its values are read", slots: &[] },
+                    StepSpec { keyword: Keyword::Then, text: "they are \"number 1; number 2\"", values: &[Value::String("number 1; number 2")], pattern: "they are {}", slots: &[SlotSpec { value: Value::String("number 1; number 2"), reads: &[0] }] },
                 ],
             },
         ]),
@@ -241,9 +241,9 @@ pub mod val {
         title: "A quoted name with a time in it",
         layers: &["core"],
         steps: &[
-            StepSpec { keyword: Keyword::Given, text: "the step text after the colon: a parent named \"Pat at 15:30\" pays $6", values: &[Value::String("Pat at 15:30"), Value::Money(600)] },
-            StepSpec { keyword: Keyword::When, text: "its values are read", values: &[] },
-            StepSpec { keyword: Keyword::Then, text: "they are \"string Pat at 15:30; money 600\"", values: &[Value::String("string Pat at 15:30; money 600")] },
+            StepSpec { keyword: Keyword::Given, text: "the step text after the colon: a parent named \"Pat at 15:30\" pays $6", values: &[Value::String("Pat at 15:30"), Value::Money(600)], pattern: "the step text after the colon: a parent named {} pays {}", slots: &[SlotSpec { value: Value::String("Pat at 15:30"), reads: &[0] }, SlotSpec { value: Value::Money(600), reads: &[1] }] },
+            StepSpec { keyword: Keyword::When, text: "its values are read", values: &[], pattern: "its values are read", slots: &[] },
+            StepSpec { keyword: Keyword::Then, text: "they are \"string Pat at 15:30; money 600\"", values: &[Value::String("string Pat at 15:30; money 600")], pattern: "they are {}", slots: &[SlotSpec { value: Value::String("string Pat at 15:30; money 600"), reads: &[0] }] },
         ],
         rows: None,
     };

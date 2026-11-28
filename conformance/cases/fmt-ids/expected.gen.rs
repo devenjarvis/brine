@@ -2,9 +2,9 @@
 // Money values are integer cents; dates and times are the strings written in the spec.
 // Use it from a test with `include!("<path to>/input.gen.rs");`, then `shop::<ID>`.
 
-#[allow(dead_code)]
+#[allow(dead_code, unused_imports)]
 pub mod shop {
-    use ::exemplar_test::spec::{ExampleSpec, Keyword, RowSpec, RuleSpec, StepSpec, Value};
+    use ::exemplar_test::spec::{ExampleSpec, Keyword, RowSpec, RuleSpec, SlotSpec, StepSpec, Value};
 
     /// SHOP-TOTAL-007: One item
     pub const SHOP_TOTAL_007: ExampleSpec = ExampleSpec {
@@ -16,8 +16,8 @@ pub mod shop {
         title: "One item",
         layers: &["unit"],
         steps: &[
-            StepSpec { keyword: Keyword::Given, text: "a cart with one $6 item", values: &[Value::Money(600)] },
-            StepSpec { keyword: Keyword::Then, text: "the total is $6.00", values: &[Value::Money(600)] },
+            StepSpec { keyword: Keyword::Given, text: "a cart with one $6 item", values: &[Value::Money(600)], pattern: "a cart with one {} item", slots: &[SlotSpec { value: Value::Money(600), reads: &[0] }] },
+            StepSpec { keyword: Keyword::Then, text: "the total is $6.00", values: &[Value::Money(600)], pattern: "the total is {}", slots: &[SlotSpec { value: Value::Money(600), reads: &[0] }] },
         ],
         rows: None,
     };
@@ -32,8 +32,8 @@ pub mod shop {
         title: "Two items",
         layers: &["unit"],
         steps: &[
-            StepSpec { keyword: Keyword::Given, text: "a cart with two $6 items", values: &[Value::Money(600)] },
-            StepSpec { keyword: Keyword::Then, text: "the total is $12.00", values: &[Value::Money(1200)] },
+            StepSpec { keyword: Keyword::Given, text: "a cart with two $6 items", values: &[Value::Money(600)], pattern: "a cart with two {} items", slots: &[SlotSpec { value: Value::Money(600), reads: &[0] }] },
+            StepSpec { keyword: Keyword::Then, text: "the total is $12.00", values: &[Value::Money(1200)], pattern: "the total is {}", slots: &[SlotSpec { value: Value::Money(1200), reads: &[0] }] },
         ],
         rows: None,
     };
@@ -48,24 +48,24 @@ pub mod shop {
         title: "Many items",
         layers: &[],
         steps: &[
-            StepSpec { keyword: Keyword::Given, text: "a cart with <n> items at $6", values: &[Value::Money(600)] },
-            StepSpec { keyword: Keyword::Then, text: "the total is <total>", values: &[] },
+            StepSpec { keyword: Keyword::Given, text: "a cart with <n> items at $6", values: &[Value::Money(600)], pattern: "a cart with {} items at {}", slots: &[SlotSpec { value: Value::String("<n>"), reads: &[] }, SlotSpec { value: Value::Money(600), reads: &[0] }] },
+            StepSpec { keyword: Keyword::Then, text: "the total is <total>", values: &[], pattern: "the total is {}", slots: &[SlotSpec { value: Value::String("<total>"), reads: &[] }] },
         ],
         rows: Some(&[
             RowSpec {
                 id: "a",
                 values: &[("n", Value::Number(1.0)), ("total", Value::Money(600))],
                 steps: &[
-                    StepSpec { keyword: Keyword::Given, text: "a cart with 1 items at $6", values: &[Value::Number(1.0), Value::Money(600)] },
-                    StepSpec { keyword: Keyword::Then, text: "the total is $6.00", values: &[Value::Money(600)] },
+                    StepSpec { keyword: Keyword::Given, text: "a cart with 1 items at $6", values: &[Value::Number(1.0), Value::Money(600)], pattern: "a cart with {} items at {}", slots: &[SlotSpec { value: Value::Number(1.0), reads: &[0] }, SlotSpec { value: Value::Money(600), reads: &[1] }] },
+                    StepSpec { keyword: Keyword::Then, text: "the total is $6.00", values: &[Value::Money(600)], pattern: "the total is {}", slots: &[SlotSpec { value: Value::Money(600), reads: &[0] }] },
                 ],
             },
             RowSpec {
                 id: "b",
                 values: &[("n", Value::Number(10.0)), ("total", Value::Money(6000))],
                 steps: &[
-                    StepSpec { keyword: Keyword::Given, text: "a cart with 10 items at $6", values: &[Value::Number(10.0), Value::Money(600)] },
-                    StepSpec { keyword: Keyword::Then, text: "the total is $60.00", values: &[Value::Money(6000)] },
+                    StepSpec { keyword: Keyword::Given, text: "a cart with 10 items at $6", values: &[Value::Number(10.0), Value::Money(600)], pattern: "a cart with {} items at {}", slots: &[SlotSpec { value: Value::Number(10.0), reads: &[0] }, SlotSpec { value: Value::Money(600), reads: &[1] }] },
+                    StepSpec { keyword: Keyword::Then, text: "the total is $60.00", values: &[Value::Money(6000)], pattern: "the total is {}", slots: &[SlotSpec { value: Value::Money(6000), reads: &[0] }] },
                 ],
             },
         ]),

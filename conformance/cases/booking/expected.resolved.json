@@ -27,6 +27,36 @@
             "type": "number",
             "value": 1.0
           }
+        ],
+        "pattern": "the {} slot tomorrow has {} seats and {} active booking",
+        "slots": [
+          {
+            "value": {
+              "type": "time",
+              "value": "10:00"
+            },
+            "reads": [
+              0
+            ]
+          },
+          {
+            "value": {
+              "type": "number",
+              "value": 2.0
+            },
+            "reads": [
+              1
+            ]
+          },
+          {
+            "value": {
+              "type": "number",
+              "value": 1.0
+            },
+            "reads": [
+              2
+            ]
+          }
         ]
       },
       {
@@ -37,12 +67,26 @@
             "type": "time",
             "value": "10:00"
           }
+        ],
+        "pattern": "a parent books the {} slot tomorrow",
+        "slots": [
+          {
+            "value": {
+              "type": "time",
+              "value": "10:00"
+            },
+            "reads": [
+              0
+            ]
+          }
         ]
       },
       {
         "keyword": "Then",
         "text": "the booking is pending",
-        "values": []
+        "values": [],
+        "pattern": "the booking is pending",
+        "slots": []
       },
       {
         "keyword": "And",
@@ -55,6 +99,27 @@
           {
             "type": "number",
             "value": 0.0
+          }
+        ],
+        "pattern": "the {} slot tomorrow has {} seats left",
+        "slots": [
+          {
+            "value": {
+              "type": "time",
+              "value": "10:00"
+            },
+            "reads": [
+              0
+            ]
+          },
+          {
+            "value": {
+              "type": "number",
+              "value": 0.0
+            },
+            "reads": [
+              1
+            ]
           }
         ]
       }
@@ -89,6 +154,36 @@
             "type": "number",
             "value": 2.0
           }
+        ],
+        "pattern": "the {} slot tomorrow has {} seats and {} active bookings",
+        "slots": [
+          {
+            "value": {
+              "type": "time",
+              "value": "10:00"
+            },
+            "reads": [
+              0
+            ]
+          },
+          {
+            "value": {
+              "type": "number",
+              "value": 2.0
+            },
+            "reads": [
+              1
+            ]
+          },
+          {
+            "value": {
+              "type": "number",
+              "value": 2.0
+            },
+            "reads": [
+              2
+            ]
+          }
         ]
       },
       {
@@ -99,6 +194,18 @@
             "type": "time",
             "value": "10:00"
           }
+        ],
+        "pattern": "a parent books the {} slot tomorrow",
+        "slots": [
+          {
+            "value": {
+              "type": "time",
+              "value": "10:00"
+            },
+            "reads": [
+              0
+            ]
+          }
         ]
       },
       {
@@ -108,6 +215,18 @@
           {
             "type": "string",
             "value": "That time just filled up. Pick another one."
+          }
+        ],
+        "pattern": "the booking is refused with {}",
+        "slots": [
+          {
+            "value": {
+              "type": "string",
+              "value": "That time just filled up. Pick another one."
+            },
+            "reads": [
+              0
+            ]
           }
         ]
       }
@@ -142,6 +261,36 @@
             "type": "number",
             "value": 1.0
           }
+        ],
+        "pattern": "the {} slot tomorrow has {} seats and {} active booking",
+        "slots": [
+          {
+            "value": {
+              "type": "time",
+              "value": "10:00"
+            },
+            "reads": [
+              0
+            ]
+          },
+          {
+            "value": {
+              "type": "number",
+              "value": 2.0
+            },
+            "reads": [
+              1
+            ]
+          },
+          {
+            "value": {
+              "type": "number",
+              "value": 1.0
+            },
+            "reads": [
+              2
+            ]
+          }
         ]
       },
       {
@@ -151,6 +300,18 @@
           {
             "type": "time",
             "value": "10:00"
+          }
+        ],
+        "pattern": "two parents book the {} slot tomorrow at the same moment",
+        "slots": [
+          {
+            "value": {
+              "type": "time",
+              "value": "10:00"
+            },
+            "reads": [
+              0
+            ]
           }
         ]
       },
@@ -165,6 +326,27 @@
           {
             "type": "number",
             "value": 2.0
+          }
+        ],
+        "pattern": "exactly {} of the {} bookings is pending",
+        "slots": [
+          {
+            "value": {
+              "type": "number",
+              "value": 1.0
+            },
+            "reads": [
+              0
+            ]
+          },
+          {
+            "value": {
+              "type": "number",
+              "value": 2.0
+            },
+            "reads": [
+              1
+            ]
           }
         ]
       }
@@ -199,6 +381,36 @@
             "type": "number",
             "value": 60.0
           }
+        ],
+        "pattern": "pickup hours on Mondays from {} to {} with {}-minute slots",
+        "slots": [
+          {
+            "value": {
+              "type": "time",
+              "value": "09:00"
+            },
+            "reads": [
+              0
+            ]
+          },
+          {
+            "value": {
+              "type": "time",
+              "value": "20:00"
+            },
+            "reads": [
+              1
+            ]
+          },
+          {
+            "value": {
+              "type": "number",
+              "value": 60.0
+            },
+            "reads": [
+              2
+            ]
+          }
         ]
       },
       {
@@ -208,6 +420,18 @@
           {
             "type": "number",
             "value": 2.0
+          }
+        ],
+        "pattern": "a lead time of {} hours",
+        "slots": [
+          {
+            "value": {
+              "type": "number",
+              "value": 2.0
+            },
+            "reads": [
+              0
+            ]
           }
         ]
       },
@@ -219,6 +443,25 @@
             "type": "date",
             "value": "2026-03-02"
           }
+        ],
+        "pattern": "troop time now is {} on {}",
+        "slots": [
+          {
+            "value": {
+              "type": "string",
+              "value": "<now>"
+            },
+            "reads": []
+          },
+          {
+            "value": {
+              "type": "date",
+              "value": "2026-03-02"
+            },
+            "reads": [
+              0
+            ]
+          }
         ]
       },
       {
@@ -229,12 +472,41 @@
             "type": "date",
             "value": "2026-03-02"
           }
+        ],
+        "pattern": "the slots for {} are listed",
+        "slots": [
+          {
+            "value": {
+              "type": "date",
+              "value": "2026-03-02"
+            },
+            "reads": [
+              0
+            ]
+          }
         ]
       },
       {
         "keyword": "Then",
         "text": "the <slot> slot is <bookable>",
-        "values": []
+        "values": [],
+        "pattern": "the {} slot is {}",
+        "slots": [
+          {
+            "value": {
+              "type": "string",
+              "value": "<slot>"
+            },
+            "reads": []
+          },
+          {
+            "value": {
+              "type": "string",
+              "value": "<bookable>"
+            },
+            "reads": []
+          }
+        ]
       }
     ],
     "rows": [
@@ -280,6 +552,36 @@
                 "type": "number",
                 "value": 60.0
               }
+            ],
+            "pattern": "pickup hours on Mondays from {} to {} with {}-minute slots",
+            "slots": [
+              {
+                "value": {
+                  "type": "time",
+                  "value": "09:00"
+                },
+                "reads": [
+                  0
+                ]
+              },
+              {
+                "value": {
+                  "type": "time",
+                  "value": "20:00"
+                },
+                "reads": [
+                  1
+                ]
+              },
+              {
+                "value": {
+                  "type": "number",
+                  "value": 60.0
+                },
+                "reads": [
+                  2
+                ]
+              }
             ]
           },
           {
@@ -289,6 +591,18 @@
               {
                 "type": "number",
                 "value": 2.0
+              }
+            ],
+            "pattern": "a lead time of {} hours",
+            "slots": [
+              {
+                "value": {
+                  "type": "number",
+                  "value": 2.0
+                },
+                "reads": [
+                  0
+                ]
               }
             ]
           },
@@ -304,6 +618,27 @@
                 "type": "date",
                 "value": "2026-03-02"
               }
+            ],
+            "pattern": "troop time now is {} on {}",
+            "slots": [
+              {
+                "value": {
+                  "type": "time",
+                  "value": "15:30"
+                },
+                "reads": [
+                  0
+                ]
+              },
+              {
+                "value": {
+                  "type": "date",
+                  "value": "2026-03-02"
+                },
+                "reads": [
+                  1
+                ]
+              }
             ]
           },
           {
@@ -314,6 +649,18 @@
                 "type": "date",
                 "value": "2026-03-02"
               }
+            ],
+            "pattern": "the slots for {} are listed",
+            "slots": [
+              {
+                "value": {
+                  "type": "date",
+                  "value": "2026-03-02"
+                },
+                "reads": [
+                  0
+                ]
+              }
             ]
           },
           {
@@ -323,6 +670,25 @@
               {
                 "type": "time",
                 "value": "17:00"
+              }
+            ],
+            "pattern": "the {} slot is {}",
+            "slots": [
+              {
+                "value": {
+                  "type": "time",
+                  "value": "17:00"
+                },
+                "reads": [
+                  0
+                ]
+              },
+              {
+                "value": {
+                  "type": "string",
+                  "value": "hidden"
+                },
+                "reads": []
               }
             ]
           }
@@ -370,6 +736,36 @@
                 "type": "number",
                 "value": 60.0
               }
+            ],
+            "pattern": "pickup hours on Mondays from {} to {} with {}-minute slots",
+            "slots": [
+              {
+                "value": {
+                  "type": "time",
+                  "value": "09:00"
+                },
+                "reads": [
+                  0
+                ]
+              },
+              {
+                "value": {
+                  "type": "time",
+                  "value": "20:00"
+                },
+                "reads": [
+                  1
+                ]
+              },
+              {
+                "value": {
+                  "type": "number",
+                  "value": 60.0
+                },
+                "reads": [
+                  2
+                ]
+              }
             ]
           },
           {
@@ -379,6 +775,18 @@
               {
                 "type": "number",
                 "value": 2.0
+              }
+            ],
+            "pattern": "a lead time of {} hours",
+            "slots": [
+              {
+                "value": {
+                  "type": "number",
+                  "value": 2.0
+                },
+                "reads": [
+                  0
+                ]
               }
             ]
           },
@@ -394,6 +802,27 @@
                 "type": "date",
                 "value": "2026-03-02"
               }
+            ],
+            "pattern": "troop time now is {} on {}",
+            "slots": [
+              {
+                "value": {
+                  "type": "time",
+                  "value": "15:30"
+                },
+                "reads": [
+                  0
+                ]
+              },
+              {
+                "value": {
+                  "type": "date",
+                  "value": "2026-03-02"
+                },
+                "reads": [
+                  1
+                ]
+              }
             ]
           },
           {
@@ -404,6 +833,18 @@
                 "type": "date",
                 "value": "2026-03-02"
               }
+            ],
+            "pattern": "the slots for {} are listed",
+            "slots": [
+              {
+                "value": {
+                  "type": "date",
+                  "value": "2026-03-02"
+                },
+                "reads": [
+                  0
+                ]
+              }
             ]
           },
           {
@@ -413,6 +854,25 @@
               {
                 "type": "time",
                 "value": "18:00"
+              }
+            ],
+            "pattern": "the {} slot is {}",
+            "slots": [
+              {
+                "value": {
+                  "type": "time",
+                  "value": "18:00"
+                },
+                "reads": [
+                  0
+                ]
+              },
+              {
+                "value": {
+                  "type": "string",
+                  "value": "offered"
+                },
+                "reads": []
               }
             ]
           }
@@ -460,6 +920,36 @@
                 "type": "number",
                 "value": 60.0
               }
+            ],
+            "pattern": "pickup hours on Mondays from {} to {} with {}-minute slots",
+            "slots": [
+              {
+                "value": {
+                  "type": "time",
+                  "value": "09:00"
+                },
+                "reads": [
+                  0
+                ]
+              },
+              {
+                "value": {
+                  "type": "time",
+                  "value": "20:00"
+                },
+                "reads": [
+                  1
+                ]
+              },
+              {
+                "value": {
+                  "type": "number",
+                  "value": 60.0
+                },
+                "reads": [
+                  2
+                ]
+              }
             ]
           },
           {
@@ -469,6 +959,18 @@
               {
                 "type": "number",
                 "value": 2.0
+              }
+            ],
+            "pattern": "a lead time of {} hours",
+            "slots": [
+              {
+                "value": {
+                  "type": "number",
+                  "value": 2.0
+                },
+                "reads": [
+                  0
+                ]
               }
             ]
           },
@@ -484,6 +986,27 @@
                 "type": "date",
                 "value": "2026-03-02"
               }
+            ],
+            "pattern": "troop time now is {} on {}",
+            "slots": [
+              {
+                "value": {
+                  "type": "time",
+                  "value": "16:00"
+                },
+                "reads": [
+                  0
+                ]
+              },
+              {
+                "value": {
+                  "type": "date",
+                  "value": "2026-03-02"
+                },
+                "reads": [
+                  1
+                ]
+              }
             ]
           },
           {
@@ -494,6 +1017,18 @@
                 "type": "date",
                 "value": "2026-03-02"
               }
+            ],
+            "pattern": "the slots for {} are listed",
+            "slots": [
+              {
+                "value": {
+                  "type": "date",
+                  "value": "2026-03-02"
+                },
+                "reads": [
+                  0
+                ]
+              }
             ]
           },
           {
@@ -503,6 +1038,25 @@
               {
                 "type": "time",
                 "value": "18:00"
+              }
+            ],
+            "pattern": "the {} slot is {}",
+            "slots": [
+              {
+                "value": {
+                  "type": "time",
+                  "value": "18:00"
+                },
+                "reads": [
+                  0
+                ]
+              },
+              {
+                "value": {
+                  "type": "string",
+                  "value": "offered"
+                },
+                "reads": []
               }
             ]
           }
@@ -550,6 +1104,36 @@
                 "type": "number",
                 "value": 60.0
               }
+            ],
+            "pattern": "pickup hours on Mondays from {} to {} with {}-minute slots",
+            "slots": [
+              {
+                "value": {
+                  "type": "time",
+                  "value": "09:00"
+                },
+                "reads": [
+                  0
+                ]
+              },
+              {
+                "value": {
+                  "type": "time",
+                  "value": "20:00"
+                },
+                "reads": [
+                  1
+                ]
+              },
+              {
+                "value": {
+                  "type": "number",
+                  "value": 60.0
+                },
+                "reads": [
+                  2
+                ]
+              }
             ]
           },
           {
@@ -559,6 +1143,18 @@
               {
                 "type": "number",
                 "value": 2.0
+              }
+            ],
+            "pattern": "a lead time of {} hours",
+            "slots": [
+              {
+                "value": {
+                  "type": "number",
+                  "value": 2.0
+                },
+                "reads": [
+                  0
+                ]
               }
             ]
           },
@@ -574,6 +1170,27 @@
                 "type": "date",
                 "value": "2026-03-02"
               }
+            ],
+            "pattern": "troop time now is {} on {}",
+            "slots": [
+              {
+                "value": {
+                  "type": "time",
+                  "value": "16:01"
+                },
+                "reads": [
+                  0
+                ]
+              },
+              {
+                "value": {
+                  "type": "date",
+                  "value": "2026-03-02"
+                },
+                "reads": [
+                  1
+                ]
+              }
             ]
           },
           {
@@ -584,6 +1201,18 @@
                 "type": "date",
                 "value": "2026-03-02"
               }
+            ],
+            "pattern": "the slots for {} are listed",
+            "slots": [
+              {
+                "value": {
+                  "type": "date",
+                  "value": "2026-03-02"
+                },
+                "reads": [
+                  0
+                ]
+              }
             ]
           },
           {
@@ -593,6 +1222,25 @@
               {
                 "type": "time",
                 "value": "18:00"
+              }
+            ],
+            "pattern": "the {} slot is {}",
+            "slots": [
+              {
+                "value": {
+                  "type": "time",
+                  "value": "18:00"
+                },
+                "reads": [
+                  0
+                ]
+              },
+              {
+                "value": {
+                  "type": "string",
+                  "value": "hidden"
+                },
+                "reads": []
               }
             ]
           }
@@ -620,6 +1268,18 @@
             "type": "string",
             "value": "America/Los_Angeles"
           }
+        ],
+        "pattern": "the troop is in {}",
+        "slots": [
+          {
+            "value": {
+              "type": "string",
+              "value": "America/Los_Angeles"
+            },
+            "reads": [
+              0
+            ]
+          }
         ]
       },
       {
@@ -633,6 +1293,27 @@
           {
             "type": "date",
             "value": "2026-03-02"
+          }
+        ],
+        "pattern": "troop time now is {} on {}",
+        "slots": [
+          {
+            "value": {
+              "type": "time",
+              "value": "15:30"
+            },
+            "reads": [
+              0
+            ]
+          },
+          {
+            "value": {
+              "type": "date",
+              "value": "2026-03-02"
+            },
+            "reads": [
+              1
+            ]
           }
         ]
       },
@@ -648,6 +1329,27 @@
             "type": "date",
             "value": "2026-03-02"
           }
+        ],
+        "pattern": "the parent's device reports {} on {}",
+        "slots": [
+          {
+            "value": {
+              "type": "time",
+              "value": "00:00"
+            },
+            "reads": [
+              0
+            ]
+          },
+          {
+            "value": {
+              "type": "date",
+              "value": "2026-03-02"
+            },
+            "reads": [
+              1
+            ]
+          }
         ]
       },
       {
@@ -662,12 +1364,35 @@
             "type": "date",
             "value": "2026-03-02"
           }
+        ],
+        "pattern": "a parent books the {} slot on {}",
+        "slots": [
+          {
+            "value": {
+              "type": "time",
+              "value": "16:00"
+            },
+            "reads": [
+              0
+            ]
+          },
+          {
+            "value": {
+              "type": "date",
+              "value": "2026-03-02"
+            },
+            "reads": [
+              1
+            ]
+          }
         ]
       },
       {
         "keyword": "Then",
         "text": "the booking is refused",
-        "values": []
+        "values": [],
+        "pattern": "the booking is refused",
+        "slots": []
       }
     ],
     "rows": null
@@ -700,6 +1425,36 @@
             "type": "number",
             "value": 60.0
           }
+        ],
+        "pattern": "pickup hours on Mondays from {} to {} with {}-minute slots",
+        "slots": [
+          {
+            "value": {
+              "type": "time",
+              "value": "09:00"
+            },
+            "reads": [
+              0
+            ]
+          },
+          {
+            "value": {
+              "type": "time",
+              "value": "11:00"
+            },
+            "reads": [
+              1
+            ]
+          },
+          {
+            "value": {
+              "type": "number",
+              "value": 60.0
+            },
+            "reads": [
+              2
+            ]
+          }
         ]
       },
       {
@@ -709,6 +1464,18 @@
           {
             "type": "date",
             "value": "2026-03-09"
+          }
+        ],
+        "pattern": "{} is closed",
+        "slots": [
+          {
+            "value": {
+              "type": "date",
+              "value": "2026-03-09"
+            },
+            "reads": [
+              0
+            ]
           }
         ]
       },
@@ -728,6 +1495,36 @@
             "type": "time",
             "value": "14:00"
           }
+        ],
+        "pattern": "{} has custom hours from {} to {}",
+        "slots": [
+          {
+            "value": {
+              "type": "date",
+              "value": "2026-03-16"
+            },
+            "reads": [
+              0
+            ]
+          },
+          {
+            "value": {
+              "type": "time",
+              "value": "13:00"
+            },
+            "reads": [
+              1
+            ]
+          },
+          {
+            "value": {
+              "type": "time",
+              "value": "14:00"
+            },
+            "reads": [
+              2
+            ]
+          }
         ]
       },
       {
@@ -742,12 +1539,50 @@
             "type": "date",
             "value": "2026-03-16"
           }
+        ],
+        "pattern": "the slots from {} to {} are listed",
+        "slots": [
+          {
+            "value": {
+              "type": "date",
+              "value": "2026-03-02"
+            },
+            "reads": [
+              0
+            ]
+          },
+          {
+            "value": {
+              "type": "date",
+              "value": "2026-03-16"
+            },
+            "reads": [
+              1
+            ]
+          }
         ]
       },
       {
         "keyword": "Then",
         "text": "<date> has the slots <slots>",
-        "values": []
+        "values": [],
+        "pattern": "{} has the slots {}",
+        "slots": [
+          {
+            "value": {
+              "type": "string",
+              "value": "<date>"
+            },
+            "reads": []
+          },
+          {
+            "value": {
+              "type": "string",
+              "value": "<slots>"
+            },
+            "reads": []
+          }
+        ]
       }
     ],
     "rows": [
@@ -786,6 +1621,36 @@
                 "type": "number",
                 "value": 60.0
               }
+            ],
+            "pattern": "pickup hours on Mondays from {} to {} with {}-minute slots",
+            "slots": [
+              {
+                "value": {
+                  "type": "time",
+                  "value": "09:00"
+                },
+                "reads": [
+                  0
+                ]
+              },
+              {
+                "value": {
+                  "type": "time",
+                  "value": "11:00"
+                },
+                "reads": [
+                  1
+                ]
+              },
+              {
+                "value": {
+                  "type": "number",
+                  "value": 60.0
+                },
+                "reads": [
+                  2
+                ]
+              }
             ]
           },
           {
@@ -795,6 +1660,18 @@
               {
                 "type": "date",
                 "value": "2026-03-09"
+              }
+            ],
+            "pattern": "{} is closed",
+            "slots": [
+              {
+                "value": {
+                  "type": "date",
+                  "value": "2026-03-09"
+                },
+                "reads": [
+                  0
+                ]
               }
             ]
           },
@@ -814,6 +1691,36 @@
                 "type": "time",
                 "value": "14:00"
               }
+            ],
+            "pattern": "{} has custom hours from {} to {}",
+            "slots": [
+              {
+                "value": {
+                  "type": "date",
+                  "value": "2026-03-16"
+                },
+                "reads": [
+                  0
+                ]
+              },
+              {
+                "value": {
+                  "type": "time",
+                  "value": "13:00"
+                },
+                "reads": [
+                  1
+                ]
+              },
+              {
+                "value": {
+                  "type": "time",
+                  "value": "14:00"
+                },
+                "reads": [
+                  2
+                ]
+              }
             ]
           },
           {
@@ -827,6 +1734,27 @@
               {
                 "type": "date",
                 "value": "2026-03-16"
+              }
+            ],
+            "pattern": "the slots from {} to {} are listed",
+            "slots": [
+              {
+                "value": {
+                  "type": "date",
+                  "value": "2026-03-02"
+                },
+                "reads": [
+                  0
+                ]
+              },
+              {
+                "value": {
+                  "type": "date",
+                  "value": "2026-03-16"
+                },
+                "reads": [
+                  1
+                ]
               }
             ]
           },
@@ -845,6 +1773,28 @@
               {
                 "type": "time",
                 "value": "10:00"
+              }
+            ],
+            "pattern": "{} has the slots {}",
+            "slots": [
+              {
+                "value": {
+                  "type": "date",
+                  "value": "2026-03-02"
+                },
+                "reads": [
+                  0
+                ]
+              },
+              {
+                "value": {
+                  "type": "string",
+                  "value": "09:00, 10:00"
+                },
+                "reads": [
+                  1,
+                  2
+                ]
               }
             ]
           }
@@ -885,6 +1835,36 @@
                 "type": "number",
                 "value": 60.0
               }
+            ],
+            "pattern": "pickup hours on Mondays from {} to {} with {}-minute slots",
+            "slots": [
+              {
+                "value": {
+                  "type": "time",
+                  "value": "09:00"
+                },
+                "reads": [
+                  0
+                ]
+              },
+              {
+                "value": {
+                  "type": "time",
+                  "value": "11:00"
+                },
+                "reads": [
+                  1
+                ]
+              },
+              {
+                "value": {
+                  "type": "number",
+                  "value": 60.0
+                },
+                "reads": [
+                  2
+                ]
+              }
             ]
           },
           {
@@ -894,6 +1874,18 @@
               {
                 "type": "date",
                 "value": "2026-03-09"
+              }
+            ],
+            "pattern": "{} is closed",
+            "slots": [
+              {
+                "value": {
+                  "type": "date",
+                  "value": "2026-03-09"
+                },
+                "reads": [
+                  0
+                ]
               }
             ]
           },
@@ -913,6 +1905,36 @@
                 "type": "time",
                 "value": "14:00"
               }
+            ],
+            "pattern": "{} has custom hours from {} to {}",
+            "slots": [
+              {
+                "value": {
+                  "type": "date",
+                  "value": "2026-03-16"
+                },
+                "reads": [
+                  0
+                ]
+              },
+              {
+                "value": {
+                  "type": "time",
+                  "value": "13:00"
+                },
+                "reads": [
+                  1
+                ]
+              },
+              {
+                "value": {
+                  "type": "time",
+                  "value": "14:00"
+                },
+                "reads": [
+                  2
+                ]
+              }
             ]
           },
           {
@@ -927,6 +1949,27 @@
                 "type": "date",
                 "value": "2026-03-16"
               }
+            ],
+            "pattern": "the slots from {} to {} are listed",
+            "slots": [
+              {
+                "value": {
+                  "type": "date",
+                  "value": "2026-03-02"
+                },
+                "reads": [
+                  0
+                ]
+              },
+              {
+                "value": {
+                  "type": "date",
+                  "value": "2026-03-16"
+                },
+                "reads": [
+                  1
+                ]
+              }
             ]
           },
           {
@@ -936,6 +1979,25 @@
               {
                 "type": "date",
                 "value": "2026-03-03"
+              }
+            ],
+            "pattern": "{} has the slots {}",
+            "slots": [
+              {
+                "value": {
+                  "type": "date",
+                  "value": "2026-03-03"
+                },
+                "reads": [
+                  0
+                ]
+              },
+              {
+                "value": {
+                  "type": "string",
+                  "value": "none"
+                },
+                "reads": []
               }
             ]
           }
@@ -976,6 +2038,36 @@
                 "type": "number",
                 "value": 60.0
               }
+            ],
+            "pattern": "pickup hours on Mondays from {} to {} with {}-minute slots",
+            "slots": [
+              {
+                "value": {
+                  "type": "time",
+                  "value": "09:00"
+                },
+                "reads": [
+                  0
+                ]
+              },
+              {
+                "value": {
+                  "type": "time",
+                  "value": "11:00"
+                },
+                "reads": [
+                  1
+                ]
+              },
+              {
+                "value": {
+                  "type": "number",
+                  "value": 60.0
+                },
+                "reads": [
+                  2
+                ]
+              }
             ]
           },
           {
@@ -985,6 +2077,18 @@
               {
                 "type": "date",
                 "value": "2026-03-09"
+              }
+            ],
+            "pattern": "{} is closed",
+            "slots": [
+              {
+                "value": {
+                  "type": "date",
+                  "value": "2026-03-09"
+                },
+                "reads": [
+                  0
+                ]
               }
             ]
           },
@@ -1004,6 +2108,36 @@
                 "type": "time",
                 "value": "14:00"
               }
+            ],
+            "pattern": "{} has custom hours from {} to {}",
+            "slots": [
+              {
+                "value": {
+                  "type": "date",
+                  "value": "2026-03-16"
+                },
+                "reads": [
+                  0
+                ]
+              },
+              {
+                "value": {
+                  "type": "time",
+                  "value": "13:00"
+                },
+                "reads": [
+                  1
+                ]
+              },
+              {
+                "value": {
+                  "type": "time",
+                  "value": "14:00"
+                },
+                "reads": [
+                  2
+                ]
+              }
             ]
           },
           {
@@ -1018,6 +2152,27 @@
                 "type": "date",
                 "value": "2026-03-16"
               }
+            ],
+            "pattern": "the slots from {} to {} are listed",
+            "slots": [
+              {
+                "value": {
+                  "type": "date",
+                  "value": "2026-03-02"
+                },
+                "reads": [
+                  0
+                ]
+              },
+              {
+                "value": {
+                  "type": "date",
+                  "value": "2026-03-16"
+                },
+                "reads": [
+                  1
+                ]
+              }
             ]
           },
           {
@@ -1027,6 +2182,25 @@
               {
                 "type": "date",
                 "value": "2026-03-09"
+              }
+            ],
+            "pattern": "{} has the slots {}",
+            "slots": [
+              {
+                "value": {
+                  "type": "date",
+                  "value": "2026-03-09"
+                },
+                "reads": [
+                  0
+                ]
+              },
+              {
+                "value": {
+                  "type": "string",
+                  "value": "none"
+                },
+                "reads": []
               }
             ]
           }
@@ -1067,6 +2241,36 @@
                 "type": "number",
                 "value": 60.0
               }
+            ],
+            "pattern": "pickup hours on Mondays from {} to {} with {}-minute slots",
+            "slots": [
+              {
+                "value": {
+                  "type": "time",
+                  "value": "09:00"
+                },
+                "reads": [
+                  0
+                ]
+              },
+              {
+                "value": {
+                  "type": "time",
+                  "value": "11:00"
+                },
+                "reads": [
+                  1
+                ]
+              },
+              {
+                "value": {
+                  "type": "number",
+                  "value": 60.0
+                },
+                "reads": [
+                  2
+                ]
+              }
             ]
           },
           {
@@ -1076,6 +2280,18 @@
               {
                 "type": "date",
                 "value": "2026-03-09"
+              }
+            ],
+            "pattern": "{} is closed",
+            "slots": [
+              {
+                "value": {
+                  "type": "date",
+                  "value": "2026-03-09"
+                },
+                "reads": [
+                  0
+                ]
               }
             ]
           },
@@ -1095,6 +2311,36 @@
                 "type": "time",
                 "value": "14:00"
               }
+            ],
+            "pattern": "{} has custom hours from {} to {}",
+            "slots": [
+              {
+                "value": {
+                  "type": "date",
+                  "value": "2026-03-16"
+                },
+                "reads": [
+                  0
+                ]
+              },
+              {
+                "value": {
+                  "type": "time",
+                  "value": "13:00"
+                },
+                "reads": [
+                  1
+                ]
+              },
+              {
+                "value": {
+                  "type": "time",
+                  "value": "14:00"
+                },
+                "reads": [
+                  2
+                ]
+              }
             ]
           },
           {
@@ -1109,6 +2355,27 @@
                 "type": "date",
                 "value": "2026-03-16"
               }
+            ],
+            "pattern": "the slots from {} to {} are listed",
+            "slots": [
+              {
+                "value": {
+                  "type": "date",
+                  "value": "2026-03-02"
+                },
+                "reads": [
+                  0
+                ]
+              },
+              {
+                "value": {
+                  "type": "date",
+                  "value": "2026-03-16"
+                },
+                "reads": [
+                  1
+                ]
+              }
             ]
           },
           {
@@ -1122,6 +2389,27 @@
               {
                 "type": "time",
                 "value": "13:00"
+              }
+            ],
+            "pattern": "{} has the slots {}",
+            "slots": [
+              {
+                "value": {
+                  "type": "date",
+                  "value": "2026-03-16"
+                },
+                "reads": [
+                  0
+                ]
+              },
+              {
+                "value": {
+                  "type": "time",
+                  "value": "13:00"
+                },
+                "reads": [
+                  1
+                ]
               }
             ]
           }
@@ -1149,6 +2437,18 @@
             "type": "number",
             "value": 50.0
           }
+        ],
+        "pattern": "the troop has {} Thin Mints on hand",
+        "slots": [
+          {
+            "value": {
+              "type": "number",
+              "value": 50.0
+            },
+            "reads": [
+              0
+            ]
+          }
         ]
       },
       {
@@ -1159,6 +2459,18 @@
             "type": "number",
             "value": 3.0
           }
+        ],
+        "pattern": "a parent books {} Thin Mints",
+        "slots": [
+          {
+            "value": {
+              "type": "number",
+              "value": 3.0
+            },
+            "reads": [
+              0
+            ]
+          }
         ]
       },
       {
@@ -1168,6 +2480,18 @@
           {
             "type": "number",
             "value": 47.0
+          }
+        ],
+        "pattern": "the troop has {} Thin Mints on hand",
+        "slots": [
+          {
+            "value": {
+              "type": "number",
+              "value": 47.0
+            },
+            "reads": [
+              0
+            ]
           }
         ]
       }
@@ -1194,6 +2518,18 @@
             "type": "number",
             "value": 20.0
           }
+        ],
+        "pattern": "the troop has {} Samoas on hand",
+        "slots": [
+          {
+            "value": {
+              "type": "number",
+              "value": 20.0
+            },
+            "reads": [
+              0
+            ]
+          }
         ]
       },
       {
@@ -1204,12 +2540,26 @@
             "type": "number",
             "value": 21.0
           }
+        ],
+        "pattern": "a parent books {} Samoas",
+        "slots": [
+          {
+            "value": {
+              "type": "number",
+              "value": 21.0
+            },
+            "reads": [
+              0
+            ]
+          }
         ]
       },
       {
         "keyword": "Then",
         "text": "the booking is pending",
-        "values": []
+        "values": [],
+        "pattern": "the booking is pending",
+        "slots": []
       },
       {
         "keyword": "And",
@@ -1218,6 +2568,18 @@
           {
             "type": "number",
             "value": -1.0
+          }
+        ],
+        "pattern": "the troop has {} Samoas on hand",
+        "slots": [
+          {
+            "value": {
+              "type": "number",
+              "value": -1.0
+            },
+            "reads": [
+              0
+            ]
           }
         ]
       }
@@ -1244,6 +2606,18 @@
             "type": "number",
             "value": 5.0
           }
+        ],
+        "pattern": "the troop has {} Samoas on hand",
+        "slots": [
+          {
+            "value": {
+              "type": "number",
+              "value": 5.0
+            },
+            "reads": [
+              0
+            ]
+          }
         ]
       },
       {
@@ -1253,6 +2627,18 @@
           {
             "type": "number",
             "value": 6.0
+          }
+        ],
+        "pattern": "a parent picks {} Samoas",
+        "slots": [
+          {
+            "value": {
+              "type": "number",
+              "value": 6.0
+            },
+            "reads": [
+              0
+            ]
           }
         ]
       },
@@ -1264,12 +2650,26 @@
             "type": "string",
             "value": "Only 5 on hand, so the troop may be short"
           }
+        ],
+        "pattern": "the parent sees {}",
+        "slots": [
+          {
+            "value": {
+              "type": "string",
+              "value": "Only 5 on hand, so the troop may be short"
+            },
+            "reads": [
+              0
+            ]
+          }
         ]
       },
       {
         "keyword": "And",
         "text": "the parent can book the pickup",
-        "values": []
+        "values": [],
+        "pattern": "the parent can book the pickup",
+        "slots": []
       }
     ],
     "rows": null
@@ -1294,6 +2694,18 @@
             "type": "number",
             "value": 50.0
           }
+        ],
+        "pattern": "the troop has {} Thin Mints on hand",
+        "slots": [
+          {
+            "value": {
+              "type": "number",
+              "value": 50.0
+            },
+            "reads": [
+              0
+            ]
+          }
         ]
       },
       {
@@ -1304,12 +2716,26 @@
             "type": "number",
             "value": 3.0
           }
+        ],
+        "pattern": "a pending booking for {} Thin Mints",
+        "slots": [
+          {
+            "value": {
+              "type": "number",
+              "value": 3.0
+            },
+            "reads": [
+              0
+            ]
+          }
         ]
       },
       {
         "keyword": "When",
         "text": "the parent cancels the booking",
-        "values": []
+        "values": [],
+        "pattern": "the parent cancels the booking",
+        "slots": []
       },
       {
         "keyword": "Then",
@@ -1318,6 +2744,18 @@
           {
             "type": "number",
             "value": 50.0
+          }
+        ],
+        "pattern": "the troop has {} Thin Mints on hand",
+        "slots": [
+          {
+            "value": {
+              "type": "number",
+              "value": 50.0
+            },
+            "reads": [
+              0
+            ]
           }
         ]
       }
@@ -1344,6 +2782,18 @@
             "type": "number",
             "value": 1.0
           }
+        ],
+        "pattern": "a parent's device sends a total of {} box",
+        "slots": [
+          {
+            "value": {
+              "type": "number",
+              "value": 1.0
+            },
+            "reads": [
+              0
+            ]
+          }
         ]
       },
       {
@@ -1354,6 +2804,18 @@
             "type": "number",
             "value": 4.0
           }
+        ],
+        "pattern": "the parent books {} Samoas",
+        "slots": [
+          {
+            "value": {
+              "type": "number",
+              "value": 4.0
+            },
+            "reads": [
+              0
+            ]
+          }
         ]
       },
       {
@@ -1363,6 +2825,18 @@
           {
             "type": "number",
             "value": 4.0
+          }
+        ],
+        "pattern": "the booking's total is {} boxes",
+        "slots": [
+          {
+            "value": {
+              "type": "number",
+              "value": 4.0
+            },
+            "reads": [
+              0
+            ]
           }
         ]
       }
@@ -1393,6 +2867,27 @@
             "type": "string",
             "value": "pat@example.com"
           }
+        ],
+        "pattern": "volunteer {} has the email on file {}",
+        "slots": [
+          {
+            "value": {
+              "type": "string",
+              "value": "Pat Parent"
+            },
+            "reads": [
+              0
+            ]
+          },
+          {
+            "value": {
+              "type": "string",
+              "value": "pat@example.com"
+            },
+            "reads": [
+              1
+            ]
+          }
         ]
       },
       {
@@ -1403,17 +2898,55 @@
             "type": "string",
             "value": "Pat Parent"
           }
+        ],
+        "pattern": "a parent picks volunteer {}, gives the name {} and types the email {}",
+        "slots": [
+          {
+            "value": {
+              "type": "string",
+              "value": "Pat Parent"
+            },
+            "reads": [
+              0
+            ]
+          },
+          {
+            "value": {
+              "type": "string",
+              "value": "<name>"
+            },
+            "reads": []
+          },
+          {
+            "value": {
+              "type": "string",
+              "value": "<typed>"
+            },
+            "reads": []
+          }
         ]
       },
       {
         "keyword": "Then",
         "text": "the confirmation goes to <recipient>",
-        "values": []
+        "values": [],
+        "pattern": "the confirmation goes to {}",
+        "slots": [
+          {
+            "value": {
+              "type": "string",
+              "value": "<recipient>"
+            },
+            "reads": []
+          }
+        ]
       },
       {
         "keyword": "And",
         "text": "the response contains no email the parent didn't type",
-        "values": []
+        "values": [],
+        "pattern": "the response contains no email the parent didn't type",
+        "slots": []
       }
     ],
     "rows": [
@@ -1455,6 +2988,27 @@
                 "type": "string",
                 "value": "pat@example.com"
               }
+            ],
+            "pattern": "volunteer {} has the email on file {}",
+            "slots": [
+              {
+                "value": {
+                  "type": "string",
+                  "value": "Pat Parent"
+                },
+                "reads": [
+                  0
+                ]
+              },
+              {
+                "value": {
+                  "type": "string",
+                  "value": "pat@example.com"
+                },
+                "reads": [
+                  1
+                ]
+              }
             ]
           },
           {
@@ -1473,6 +3027,36 @@
                 "type": "string",
                 "value": ""
               }
+            ],
+            "pattern": "a parent picks volunteer {}, gives the name {} and types the email {}",
+            "slots": [
+              {
+                "value": {
+                  "type": "string",
+                  "value": "Pat Parent"
+                },
+                "reads": [
+                  0
+                ]
+              },
+              {
+                "value": {
+                  "type": "string",
+                  "value": "Pat Parent"
+                },
+                "reads": [
+                  1
+                ]
+              },
+              {
+                "value": {
+                  "type": "string",
+                  "value": ""
+                },
+                "reads": [
+                  2
+                ]
+              }
             ]
           },
           {
@@ -1483,12 +3067,26 @@
                 "type": "string",
                 "value": "pat@example.com"
               }
+            ],
+            "pattern": "the confirmation goes to {}",
+            "slots": [
+              {
+                "value": {
+                  "type": "string",
+                  "value": "pat@example.com"
+                },
+                "reads": [
+                  0
+                ]
+              }
             ]
           },
           {
             "keyword": "And",
             "text": "the response contains no email the parent didn't type",
-            "values": []
+            "values": [],
+            "pattern": "the response contains no email the parent didn't type",
+            "slots": []
           }
         ]
       },
@@ -1530,6 +3128,27 @@
                 "type": "string",
                 "value": "pat@example.com"
               }
+            ],
+            "pattern": "volunteer {} has the email on file {}",
+            "slots": [
+              {
+                "value": {
+                  "type": "string",
+                  "value": "Pat Parent"
+                },
+                "reads": [
+                  0
+                ]
+              },
+              {
+                "value": {
+                  "type": "string",
+                  "value": "pat@example.com"
+                },
+                "reads": [
+                  1
+                ]
+              }
             ]
           },
           {
@@ -1548,6 +3167,36 @@
                 "type": "string",
                 "value": "new@example.com"
               }
+            ],
+            "pattern": "a parent picks volunteer {}, gives the name {} and types the email {}",
+            "slots": [
+              {
+                "value": {
+                  "type": "string",
+                  "value": "Pat Parent"
+                },
+                "reads": [
+                  0
+                ]
+              },
+              {
+                "value": {
+                  "type": "string",
+                  "value": "Pat Parent"
+                },
+                "reads": [
+                  1
+                ]
+              },
+              {
+                "value": {
+                  "type": "string",
+                  "value": "new@example.com"
+                },
+                "reads": [
+                  2
+                ]
+              }
             ]
           },
           {
@@ -1558,12 +3207,26 @@
                 "type": "string",
                 "value": "new@example.com"
               }
+            ],
+            "pattern": "the confirmation goes to {}",
+            "slots": [
+              {
+                "value": {
+                  "type": "string",
+                  "value": "new@example.com"
+                },
+                "reads": [
+                  0
+                ]
+              }
             ]
           },
           {
             "keyword": "And",
             "text": "the response contains no email the parent didn't type",
-            "values": []
+            "values": [],
+            "pattern": "the response contains no email the parent didn't type",
+            "slots": []
           }
         ]
       },
@@ -1605,6 +3268,27 @@
                 "type": "string",
                 "value": "pat@example.com"
               }
+            ],
+            "pattern": "volunteer {} has the email on file {}",
+            "slots": [
+              {
+                "value": {
+                  "type": "string",
+                  "value": "Pat Parent"
+                },
+                "reads": [
+                  0
+                ]
+              },
+              {
+                "value": {
+                  "type": "string",
+                  "value": "pat@example.com"
+                },
+                "reads": [
+                  1
+                ]
+              }
             ]
           },
           {
@@ -1623,17 +3307,59 @@
                 "type": "string",
                 "value": ""
               }
+            ],
+            "pattern": "a parent picks volunteer {}, gives the name {} and types the email {}",
+            "slots": [
+              {
+                "value": {
+                  "type": "string",
+                  "value": "Pat Parent"
+                },
+                "reads": [
+                  0
+                ]
+              },
+              {
+                "value": {
+                  "type": "string",
+                  "value": "Someone Else"
+                },
+                "reads": [
+                  1
+                ]
+              },
+              {
+                "value": {
+                  "type": "string",
+                  "value": ""
+                },
+                "reads": [
+                  2
+                ]
+              }
             ]
           },
           {
             "keyword": "Then",
             "text": "the confirmation goes to nobody",
-            "values": []
+            "values": [],
+            "pattern": "the confirmation goes to {}",
+            "slots": [
+              {
+                "value": {
+                  "type": "string",
+                  "value": "nobody"
+                },
+                "reads": []
+              }
+            ]
           },
           {
             "keyword": "And",
             "text": "the response contains no email the parent didn't type",
-            "values": []
+            "values": [],
+            "pattern": "the response contains no email the parent didn't type",
+            "slots": []
           }
         ]
       }
@@ -1654,17 +3380,47 @@
       {
         "keyword": "Given",
         "text": "a booking that is <status>",
-        "values": []
+        "values": [],
+        "pattern": "a booking that is {}",
+        "slots": [
+          {
+            "value": {
+              "type": "string",
+              "value": "<status>"
+            },
+            "reads": []
+          }
+        ]
       },
       {
         "keyword": "When",
         "text": "the parent <action>",
-        "values": []
+        "values": [],
+        "pattern": "the parent {}",
+        "slots": [
+          {
+            "value": {
+              "type": "string",
+              "value": "<action>"
+            },
+            "reads": []
+          }
+        ]
       },
       {
         "keyword": "Then",
         "text": "the change is <outcome>",
-        "values": []
+        "values": [],
+        "pattern": "the change is {}",
+        "slots": [
+          {
+            "value": {
+              "type": "string",
+              "value": "<outcome>"
+            },
+            "reads": []
+          }
+        ]
       }
     ],
     "rows": [
@@ -1697,7 +3453,17 @@
           {
             "keyword": "Given",
             "text": "a booking that is pending",
-            "values": []
+            "values": [],
+            "pattern": "a booking that is {}",
+            "slots": [
+              {
+                "value": {
+                  "type": "string",
+                  "value": "pending"
+                },
+                "reads": []
+              }
+            ]
           },
           {
             "keyword": "When",
@@ -1707,12 +3473,34 @@
                 "type": "string",
                 "value": "cancels it"
               }
+            ],
+            "pattern": "the parent {}",
+            "slots": [
+              {
+                "value": {
+                  "type": "string",
+                  "value": "cancels it"
+                },
+                "reads": [
+                  0
+                ]
+              }
             ]
           },
           {
             "keyword": "Then",
             "text": "the change is accepted",
-            "values": []
+            "values": [],
+            "pattern": "the change is {}",
+            "slots": [
+              {
+                "value": {
+                  "type": "string",
+                  "value": "accepted"
+                },
+                "reads": []
+              }
+            ]
           }
         ]
       },
@@ -1745,7 +3533,17 @@
           {
             "keyword": "Given",
             "text": "a booking that is cancelled",
-            "values": []
+            "values": [],
+            "pattern": "a booking that is {}",
+            "slots": [
+              {
+                "value": {
+                  "type": "string",
+                  "value": "cancelled"
+                },
+                "reads": []
+              }
+            ]
           },
           {
             "keyword": "When",
@@ -1755,12 +3553,34 @@
                 "type": "string",
                 "value": "cancels it"
               }
+            ],
+            "pattern": "the parent {}",
+            "slots": [
+              {
+                "value": {
+                  "type": "string",
+                  "value": "cancels it"
+                },
+                "reads": [
+                  0
+                ]
+              }
             ]
           },
           {
             "keyword": "Then",
             "text": "the change is refused",
-            "values": []
+            "values": [],
+            "pattern": "the change is {}",
+            "slots": [
+              {
+                "value": {
+                  "type": "string",
+                  "value": "refused"
+                },
+                "reads": []
+              }
+            ]
           }
         ]
       },
@@ -1793,7 +3613,17 @@
           {
             "keyword": "Given",
             "text": "a booking that is cancelled",
-            "values": []
+            "values": [],
+            "pattern": "a booking that is {}",
+            "slots": [
+              {
+                "value": {
+                  "type": "string",
+                  "value": "cancelled"
+                },
+                "reads": []
+              }
+            ]
           },
           {
             "keyword": "When",
@@ -1803,12 +3633,34 @@
                 "type": "string",
                 "value": "changes its cookies"
               }
+            ],
+            "pattern": "the parent {}",
+            "slots": [
+              {
+                "value": {
+                  "type": "string",
+                  "value": "changes its cookies"
+                },
+                "reads": [
+                  0
+                ]
+              }
             ]
           },
           {
             "keyword": "Then",
             "text": "the change is refused",
-            "values": []
+            "values": [],
+            "pattern": "the change is {}",
+            "slots": [
+              {
+                "value": {
+                  "type": "string",
+                  "value": "refused"
+                },
+                "reads": []
+              }
+            ]
           }
         ]
       },
@@ -1841,7 +3693,17 @@
           {
             "keyword": "Given",
             "text": "a booking that is completed",
-            "values": []
+            "values": [],
+            "pattern": "a booking that is {}",
+            "slots": [
+              {
+                "value": {
+                  "type": "string",
+                  "value": "completed"
+                },
+                "reads": []
+              }
+            ]
           },
           {
             "keyword": "When",
@@ -1851,12 +3713,34 @@
                 "type": "string",
                 "value": "changes its cookies"
               }
+            ],
+            "pattern": "the parent {}",
+            "slots": [
+              {
+                "value": {
+                  "type": "string",
+                  "value": "changes its cookies"
+                },
+                "reads": [
+                  0
+                ]
+              }
             ]
           },
           {
             "keyword": "Then",
             "text": "the change is refused",
-            "values": []
+            "values": [],
+            "pattern": "the change is {}",
+            "slots": [
+              {
+                "value": {
+                  "type": "string",
+                  "value": "refused"
+                },
+                "reads": []
+              }
+            ]
           }
         ]
       }
@@ -1890,17 +3774,51 @@
             "type": "number",
             "value": 2.0
           }
+        ],
+        "pattern": "the {} slot tomorrow has {} seats and {} active bookings, one of them the parent's",
+        "slots": [
+          {
+            "value": {
+              "type": "time",
+              "value": "10:00"
+            },
+            "reads": [
+              0
+            ]
+          },
+          {
+            "value": {
+              "type": "number",
+              "value": 2.0
+            },
+            "reads": [
+              1
+            ]
+          },
+          {
+            "value": {
+              "type": "number",
+              "value": 2.0
+            },
+            "reads": [
+              2
+            ]
+          }
         ]
       },
       {
         "keyword": "When",
         "text": "the parent changes its cookies",
-        "values": []
+        "values": [],
+        "pattern": "the parent changes its cookies",
+        "slots": []
       },
       {
         "keyword": "Then",
         "text": "the change is accepted",
-        "values": []
+        "values": [],
+        "pattern": "the change is accepted",
+        "slots": []
       }
     ],
     "rows": null
@@ -1933,6 +3851,36 @@
             "type": "number",
             "value": 2.0
           }
+        ],
+        "pattern": "the {} slot tomorrow has {} seats and {} active bookings",
+        "slots": [
+          {
+            "value": {
+              "type": "time",
+              "value": "11:00"
+            },
+            "reads": [
+              0
+            ]
+          },
+          {
+            "value": {
+              "type": "number",
+              "value": 2.0
+            },
+            "reads": [
+              1
+            ]
+          },
+          {
+            "value": {
+              "type": "number",
+              "value": 2.0
+            },
+            "reads": [
+              2
+            ]
+          }
         ]
       },
       {
@@ -1942,6 +3890,18 @@
           {
             "type": "time",
             "value": "10:00"
+          }
+        ],
+        "pattern": "the parent's booking is in the {} slot tomorrow",
+        "slots": [
+          {
+            "value": {
+              "type": "time",
+              "value": "10:00"
+            },
+            "reads": [
+              0
+            ]
           }
         ]
       },
@@ -1953,12 +3913,26 @@
             "type": "time",
             "value": "11:00"
           }
+        ],
+        "pattern": "the parent moves it to the {} slot tomorrow",
+        "slots": [
+          {
+            "value": {
+              "type": "time",
+              "value": "11:00"
+            },
+            "reads": [
+              0
+            ]
+          }
         ]
       },
       {
         "keyword": "Then",
         "text": "the change is refused",
-        "values": []
+        "values": [],
+        "pattern": "the change is refused",
+        "slots": []
       },
       {
         "keyword": "And",
@@ -1967,6 +3941,18 @@
           {
             "type": "time",
             "value": "10:00"
+          }
+        ],
+        "pattern": "the booking is still in the {} slot tomorrow",
+        "slots": [
+          {
+            "value": {
+              "type": "time",
+              "value": "10:00"
+            },
+            "reads": [
+              0
+            ]
           }
         ]
       }

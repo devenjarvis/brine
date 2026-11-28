@@ -13,18 +13,22 @@ writes tests from the spec alone, a coder agent makes them pass.
     Example: Booking more than the troop has
       Given the troop has 20 Samoas on hand
       When a parent books 21 Samoas
-      Then the booking is pending
+      Then the booking is "pending"
       And the troop has -1 Samoas on hand
 ```
 
 ```ts
 scenario(PICK_INV_002, '85fe', (s) => {
-	s.given(({ values: [boxes] }) => setOnHand('Samoas', boxes));
-	s.when(async ({ values: [boxes] }) => (res = await book({ samoas: boxes })));
-	s.then(() => expect(res.body.request.status).toBe('pending'));
-	s.and(({ values: [boxes] }) => expect(onHand('Samoas')).toBe(boxes));
+	s.given('the troop has {boxes} Samoas on hand', ({ boxes }) => setOnHand('Samoas', boxes));
+	s.when('a parent books {boxes} Samoas', async ({ boxes }) => (res = await book({ samoas: boxes })));
+	s.then('the booking is {status}', ({ status }) => expect(res.body.request.status).toBe(status));
+	s.and('the troop has {left} Samoas on hand', ({ left }) => expect(onHand('Samoas')).toBe(left));
 });
 ```
+
+Each step in the test carries the spec's own words, with a `{name}` where the
+spec has a value, so the test reads like the spec. The SDK checks the words
+against the spec and hands each step its values by name.
 
 ## What's here
 
@@ -65,6 +69,8 @@ tooling all read them. Exemplar reads the same files strictly:
   shows the gate what is expected. A value-free outcome (`Then the booking is
   refused`) becomes checkable by quoting its key word. With
   `require_typed_outcomes = true` it is an error (E014) instead.
+- No `{` or `}` in a step (E015): tests write each step's words with `{name}`
+  for its values (see [Step text](#step-text)).
 
 Each example has a 4-character hash over its own text and its rule's text,
 including the rule's `Always:` and `Not:` lines. A test pins the hash it was
@@ -73,6 +79,39 @@ with each result (and names the test `<ID>[row]@<pinned hash>: <title>`), so an
 edit to an example or its rule makes the gate report its tests `stale`, and the test itself fails with a
 `SpecMismatchError` until someone reviews it against the spec and re-pins it.
 Regenerating the module never changes a pin.
+
+### Step text
+
+A test writes each step's words as the spec has them, with a `{name}` in place
+of each typed value and, in a Scenario Outline, of each `<placeholder>`:
+
+| Spec step | The test's text |
+| --- | --- |
+| `Given the 10:00 slot tomorrow has 2 seats and 1 active booking` | `'the {time} slot tomorrow has {seats} seats and {active} active booking'` |
+| `Then the booking is refused with "That time just filled up."` | `'the booking is refused with {message}'` |
+| `Then the <slot> slot is <bookable>` (outline) | `'the {slot} slot is {bookable}'` |
+
+- **The words must match.** The generated module carries each step's
+  `pattern` (its words with `{}` for each value) and the SDK compares the
+  test's text with it: every other word exactly, every value named (a literal
+  `10:00` where the spec has a value does not match), each name once. A
+  mismatch fails the test with a `SpecMismatchError` that shows the spec's
+  words. When a step is reworded, the test fails until someone updates its
+  text, and that is the moment to re-read the step's code against the new
+  words: the check proves the words match, not that the code does what they
+  say. The gate's behavioural checks (`require_assertions`,
+  `require_values_read`) still do that part.
+- **Names are the test's.** Any identifier works; `exemplar scaffold` suggests
+  them (a placeholder's column, the unit after a number, `time`, `date`). A
+  rename is a test edit, so it shows as `modified` in a sealed file.
+- **Values by name.** The step function gets each `{name}`'s value: a slot
+  holds the typed value written there, or for a placeholder its row's cell
+  (typed when the whole cell is one value, else its text: `09:00, 10:00`,
+  `hidden`). Reading a name reads every typed value in its slot, for
+  `require_values_read`. A slot holding no typed value (a bare word like
+  `hidden`) reads none.
+- Values stay available in order too (the Vitest step context's `values`,
+  the Rust accessors' index form), and reading them counts the same way.
 
 ## Commands
 
@@ -255,9 +294,15 @@ JUnit is `unasserted` (or `unread`), with a detail saying so.
 
 ## Vitest SDK
 
-`@exemplar/vitest` reports the same facts. Each step's `values` is a Proxy that
-notes the indexes read, so destructuring (`({ values: [boxes] })`), indexing
-and spreading all count; `values.length` does not. Assertions per step are
+`@exemplar/vitest`: `s.given(text, fn)` and the other step methods take the
+step's text (see [Step text](#step-text)) and a function called with the
+step's values by name, then the step itself:
+`(slots, { keyword, text, values }) => ...`. The names are typed from the text
+(a template-literal type), so destructuring a name the text does not have is a
+compile error. It reports the same facts as the Rust SDK. Reading a name
+counts as reading its slot's values; the step's `values` is a Proxy that
+notes the indexes read, so destructuring (`(_, { values: [boxes] })`),
+indexing and spreading all count; `values.length` does not. Assertions per step are
 Vitest's `expect.getState().assertionCalls` before and after the step. With
 `EXEMPLAR_RESULTS_DIR` set (`exemplar run -- npx vitest run`), each case
 writes its record with the test file (`expect.getState().testPath`) relative
@@ -285,19 +330,22 @@ fn pick_inv_002() {
         &pick::PICK_INV_002,
         "85fe",
         Steps::new(Troop::default())
-            .given(|t, s| t.set_on_hand("Samoas", s.int(0)))
-            .when(|t, s| t.book(s.int(0)))
-            .then(|t, s| s.assert_eq(t.status(), "pending"))
-            .and(|t, s| s.assert_eq(t.on_hand("Samoas"), s.int(0))),
+            .given("the troop has {boxes} Samoas on hand", |t, s| t.set_on_hand("Samoas", s.int("boxes")))
+            .when("a parent books {boxes} Samoas", |t, s| t.book(s.int("boxes")))
+            .then("the booking is {status}", |t, s| s.assert_eq(t.status(), s.str("status")))
+            .and("the troop has {left} Samoas on hand", |t, s| s.assert_eq(t.on_hand("Samoas"), s.int("left"))),
     );
 }
 ```
 
-- Each step function gets the shared world (`&mut W`) and its `Step`: typed
-  values (`s.str(i)`, `s.int(i)`, `s.num(i)`, `s.money(i)` in cents,
-  `s.date(i)`, `s.time(i)`, `s.values()`) and the assertions that count
-  (`s.assert_eq`, `s.assert_ne`, `s.assert`, `s.assert_contains`).
-- Steps bind to the spec's steps in order, the pin is checked, and each failure
+- Each step method takes the step's text (see [Step text](#step-text)) and a
+  function that gets the shared world (`&mut W`) and its `Step`: typed
+  values by name or by index (`s.str("message")`, `s.int("seats")` or
+  `s.int(1)`, `s.num(..)`, `s.money(..)` in cents, `s.date(..)`, `s.time(..)`,
+  `s.values()`) and the assertions that count (`s.assert_eq`, `s.assert_ne`,
+  `s.assert`, `s.assert_contains`). A name the text does not have panics,
+  naming the ones it does.
+- Steps bind to the spec's steps in order, their words and the pin are checked, and each failure
   leads with the step's own words and shows how far the scenario got, as in
   the Vitest SDK.
 - An outcome step (`Then`, and `And`/`But` after it) must assert through its

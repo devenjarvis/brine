@@ -5,15 +5,15 @@ import type { ExampleSpec } from '@exemplar/vitest';
 /** SHOP-CART-001: Hedging and no Then */
 export const SHOP_CART_001 = {
 	id: "SHOP-CART-001",
-	hash: "aca9",
+	hash: "ee14",
 	feature: "SHOP",
 	spec: "input.feature",
 	rule: { id: "R1", text: "A cart should hold items" },
 	title: "Hedging and no Then",
 	layers: ["api"],
 	steps: [
-		{"keyword":"Given","text":"an empty cart","values":[]},
-		{"keyword":"When","text":"the shopper adds 1 item","values":[1]},
+		{"keyword":"Given","text":"an empty cart {fresh}","values":[],"pattern":"an empty cart {fresh}","slots":[]},
+		{"keyword":"When","text":"the shopper adds 1 item","values":[1],"pattern":"the shopper adds {} item","slots":[{"value":1,"reads":[0]}]},
 	]
 } as const satisfies ExampleSpec;
 
@@ -27,8 +27,8 @@ export const SHOP_CART_001 = {
 	title: "Duplicate ID and unknown layer",
 	layers: ["web"],
 	steps: [
-		{"keyword":"Given","text":"an empty cart","values":[]},
-		{"keyword":"Then","text":"the cart has <count> items","values":[]},
+		{"keyword":"Given","text":"an empty cart","values":[],"pattern":"an empty cart","slots":[]},
+		{"keyword":"Then","text":"the cart has <count> items","values":[],"pattern":"the cart has {} items","slots":[{"value":"<count>","reads":[]}]},
 	]
 } as const satisfies ExampleSpec;
 
@@ -42,11 +42,11 @@ export const SHOP_CART_002 = {
 	title: "Bad table",
 	layers: ["unit"],
 	steps: [
-		{"keyword":"Given","text":"a cart with <items> items","values":[]},
-		{"keyword":"Then","text":"the total is <total>","values":[]},
+		{"keyword":"Given","text":"a cart with <items> items","values":[],"pattern":"a cart with {} items","slots":[{"value":"<items>","reads":[]}]},
+		{"keyword":"Then","text":"the total is <total>","values":[],"pattern":"the total is {}","slots":[{"value":"<total>","reads":[]}]},
 	],
 	rows: [
-		{ id: "A", values: {"items":1,"total":600,"spare":"x"}, steps: [{"keyword":"Given","text":"a cart with 1 items","values":[1]},{"keyword":"Then","text":"the total is $6","values":[600]}] },
+		{ id: "A", values: {"items":1,"total":600,"spare":"x"}, steps: [{"keyword":"Given","text":"a cart with 1 items","values":[1],"pattern":"a cart with {} items","slots":[{"value":1,"reads":[0]}]},{"keyword":"Then","text":"the total is $6","values":[600],"pattern":"the total is {}","slots":[{"value":600,"reads":[0]}]}] },
 	]
 } as const satisfies ExampleSpec;
 
