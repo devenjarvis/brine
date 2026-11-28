@@ -13,7 +13,11 @@
 //! known only from JUnit gets that status too.
 //!
 //! Seals come from the manifest (`exemplar.seals.json`, see `seal`): a test file whose
-//! digest differs is `modified`; one absent from it is `unsealed` when `require_seal`.
+//! digest differs is `modified`; one absent from it is `unsealed` when `require_seal`;
+//! a sealed file whose record of the example's full hash differs from the spec's (a
+//! reworded spec that kept the 4-character pin) is `stale`. Every manifest entry is
+//! checked too, whether or not the results mention it: a sealed file that no longer
+//! exists, or a sealed case that is in no spec, is a report-level problem.
 //! With `require_red`, a passing case whose `<case>@<hash>` has no recorded failing run
 //! (or `--allow-green` waiver) in its file's entry is `unproven`.
 //!
@@ -174,12 +178,14 @@ pub fn gate(cfg: &Config, examples: &[Resolved], seals: Option<&Path>) -> Result
                                     Some(SealState::Unsealed) if cfg.require_seal => {
                                         Some((Status::Unsealed, "test file is not sealed (`exemplar seal`)".to_string()))
                                     }
-                                    _ if cfg.require_red && !manifest.files.get(f).is_some_and(|e| e.proven(&key)) => Some((
-                                        Status::Unproven,
-                                        "no failing run was recorded when this test was sealed".to_string(),
-                                    )),
+                                    Some(SealState::Intact) => sealed_text(manifest.files.get(f), ex),
                                     _ => None,
-                                };
+                                }
+                                .or_else(|| {
+                                    (cfg.require_red && !manifest.files.get(f).is_some_and(|e| e.proven(&key))).then(|| {
+                                        (Status::Unproven, "no failing run was recorded when this test was sealed".to_string())
+                                    })
+                                });
                                 // Report the first problem found, files in sorted order.
                                 if let Some((st, d)) = v {
                                     if verdict.0 == Status::Pass {
@@ -204,7 +210,7 @@ pub fn gate(cfg: &Config, examples: &[Resolved], seals: Option<&Path>) -> Result
         }
     }
 
-    let mut problems = vec![];
+    let mut problems = manifest_problems(cfg, &manifest, &known_cases);
     if examples.is_empty() {
         let files = cfg.find(&cfg.specs).len();
         problems.push(format!("no examples to check: {files} spec file(s) matched `specs` {:?}", cfg.specs));
@@ -212,6 +218,54 @@ pub fn gate(cfg: &Config, examples: &[Resolved], seals: Option<&Path>) -> Result
     problems.extend(loaded.problems);
     problems.extend(results::check_run(cfg, loaded.run.as_ref()));
     Ok(GateReport { results, warnings, run: loaded.run.map(|r| r.run), examples: examples.len(), problems, lint: vec![] })
+}
+
+/// A sealed file's record of an example's text against the spec's: `stale` when
+/// the full hash differs (the spec changed, even if its 4-character pin did not)
+/// or the file was sealed without a record of it.
+fn sealed_text(entry: Option<&seal::Entry>, ex: &Resolved) -> Option<(Status, String)> {
+    match entry?.examples.get(&ex.id) {
+        Some(h) if *h == ex.full_hash => None,
+        Some(h) => Some((
+            Status::Stale,
+            format!(
+                "the spec's text for {} differs from what this file was sealed against (full hash {}…, spec is {}…), \
+                 though the pin @{} matches: review the test against the spec, run it red, re-seal",
+                ex.id,
+                &h[..h.len().min(12)],
+                &ex.full_hash[..ex.full_hash.len().min(12)],
+                ex.hash
+            ),
+        )),
+        None => Some((Status::Stale, format!("this file was sealed without a record of {}'s text: run the tests red, re-seal", ex.id))),
+    }
+}
+
+/// Manifest entries the results cannot vouch for: a sealed test file that no
+/// longer exists, or a sealed case that is in no spec. Either way a test the
+/// tester sealed is gone, which only a manifest change (`exemplar seal`) accepts.
+fn manifest_problems(cfg: &Config, manifest: &Manifest, known_cases: &BTreeSet<String>) -> Vec<String> {
+    let mut out = vec![];
+    for (file, entry) in &manifest.files {
+        if !cfg.root.join(file).is_file() {
+            out.push(format!(
+                "{file} is sealed but no longer exists: restore it, or have the tester drop it (`exemplar seal --remove {file}`)"
+            ));
+            continue;
+        }
+        let gone: Vec<&str> = entry
+            .cases()
+            .filter(|c| !known_cases.contains(c.rsplit_once('@').map_or(c.as_str(), |(case, _)| case)))
+            .map(String::as_str)
+            .collect();
+        if !gone.is_empty() {
+            out.push(format!(
+                "{file}: sealed case(s) in no spec (removed or renamed?): {}; have the tester re-seal the file (`exemplar seal {file}`)",
+                gone.join(", ")
+            ));
+        }
+    }
+    out
 }
 
 /// The spec's steps for one case: the example's, or its row's.

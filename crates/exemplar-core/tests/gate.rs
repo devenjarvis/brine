@@ -38,10 +38,11 @@ fn manifest_path(root: &Path) -> PathBuf {
     root.join(seal::MANIFEST_NAME)
 }
 
-/// Seal `content` as `file` by hand, with these red cases.
+/// Seal `content` as `file` by hand, with these red cases, against the specs' current text.
 fn put_seal(root: &Path, file: &str, content: &str, red: &[String]) {
     let mut m = Manifest::load(&manifest_path(root)).unwrap();
-    m.files.insert(file.into(), Entry { sha256: seal::digest(content), red: red.to_vec(), green: vec![] });
+    let texts = examples(&Config::load(root).unwrap()).iter().map(|e| (e.id.clone(), e.full_hash.clone())).collect();
+    m.files.insert(file.into(), Entry { sha256: seal::digest(content), examples: texts, red: red.to_vec(), green: vec![] });
     m.save(&manifest_path(root)).unwrap();
 }
 
@@ -164,6 +165,9 @@ fn config_rejects_unknown_keys_and_bad_globs() {
     let ok = load("policy", "require_assertions = true\nrequire_values_read = true\n[results]\ndir = \"out\"\nrequire_run = true\n").unwrap();
     assert!(ok.require_assertions && ok.require_values_read && ok.results.require_run && ok.results.dir == "out");
     assert_eq!(load("dirdefault", "").unwrap().results.dir, ".exemplar/results");
+    assert!(load("typed", "require_typed_outcomes = true\n").unwrap().lint_options().require_typed_outcomes);
+    assert!(!load("typeddefault", "").unwrap().require_typed_outcomes);
+    assert!(load("typedtypo", "require_typed_outcome = true\n").unwrap_err().contains("require_typed_outcome"));
     assert!(load("strictvals", "require_value_read = true\n").unwrap_err().contains("require_value_read"));
     assert!(load("runtypo", "[results]\nrequire_runs = true\n").unwrap_err().contains("require_runs"));
 }
@@ -187,7 +191,7 @@ fn write_junit(root: &Path, case: &str, h: &str, failing: bool) {
 }
 
 fn seal_cart(cfg: &Config, root: &Path, allow_green: bool) -> Result<seal::SealOutcome, String> {
-    seal::seal_files(cfg, &[PathBuf::from("src/cart.test.ts")], &manifest_path(root), allow_green)
+    seal::seal_files(cfg, &examples(cfg), &[PathBuf::from("src/cart.test.ts")], &manifest_path(root), allow_green)
 }
 
 #[test]
@@ -283,12 +287,15 @@ fn red_proof_is_invalidated_by_a_hash_change() {
     write_junit(&root, "SHOP-TOTAL-001", &h1, true);
     seal_cart(&cfg, &root, false).unwrap();
 
-    // The spec is edited (new hash) and the test regenerated; the file is not re-sealed with a red run.
+    // The spec is edited (new hash) and the test re-pinned; the file is not re-sealed with a red run.
     let new_hash = if h1 == "ffff" { "eeee" } else { "ffff" };
     let mut ex2 = ex.clone();
     ex2.iter_mut().find(|e| e.id == "SHOP-TOTAL-001").unwrap().hash = new_hash.to_string();
     write_junit(&root, "SHOP-TOTAL-001", new_hash, false);
     assert_eq!(at(&statuses(&cfg, &ex2), "SHOP-TOTAL-001", "unit"), Status::Unproven);
+    // A real spec edit changes the full hash too, which the seal recorded: stale, before any proof is checked.
+    ex2.iter_mut().find(|e| e.id == "SHOP-TOTAL-001").unwrap().full_hash = "0".repeat(64);
+    assert_eq!(at(&statuses(&cfg, &ex2), "SHOP-TOTAL-001", "unit"), Status::Stale);
     // With the old hash the proof still stands.
     write_junit(&root, "SHOP-TOTAL-001", &h1, false);
     assert_eq!(at(&statuses(&cfg, &ex), "SHOP-TOTAL-001", "unit"), Status::Pass);
@@ -769,4 +776,159 @@ fn an_empty_results_file_is_reported() {
     let report = gate(&cfg, &only_001(&ex), None).unwrap();
     assert!(report.passed(), "{:?}", report.problems);
     assert!(report.warnings.iter().any(|w| w.message.contains(".exemplar/results/a.jsonl: no records")), "{:?}", report.warnings);
+}
+
+// ---- Integrity of the seal: pin collisions, exact digests, removed tests ----
+
+/// Write `spec`, then reword SHOP-TOTAL-001's title until its 4-character hash is
+/// `want` again, as a coder could: about 65k tries on average. Returns the new spec.
+fn collide(root: &Path, spec: &str, want: &str) -> String {
+    fs::write(root.join("specs/shop.feature"), spec).unwrap();
+    let specs = load_specs(&Config::load(root).unwrap()).unwrap();
+    let rule = &specs[0].feature.rules[0];
+    let mut ex = rule.examples[0].clone();
+    let title = ex.title.clone();
+    let n = (0..5_000_000)
+        .find(|n| {
+            ex.title = format!("{title} (take {n})");
+            exemplar_core::hash::example_hash(rule, &ex) == want
+        })
+        .expect("no collision found");
+    spec.replacen(&format!("Example: {title}\n"), &format!("Example: {title} (take {n})\n"), 1)
+}
+
+#[test]
+fn a_reworded_spec_that_keeps_the_pin_is_stale() {
+    let config = CONFIG.replace("require_seal = true", "require_seal = true\nrequire_red = true");
+    let (root, cfg, _ex, h1) = one_case_project("collision", &config);
+    // The tester's red run, then the seal.
+    write_junit(&root, "SHOP-TOTAL-001", &h1, true);
+    seal_cart(&cfg, &root, false).unwrap();
+
+    // The coder rewrites the expected value to match a bug, and rewords the title until the pin is the same.
+    let bent = collide(&root, &SPEC.replacen("the total is $6.00", "the total is $7.00", 1), &h1);
+    fs::write(root.join("specs/shop.feature"), &bent).unwrap();
+    let ex = examples(&cfg);
+    assert_eq!(hash(&ex, "SHOP-TOTAL-001"), h1, "the 16-bit pin collides");
+    write_junit(&root, "SHOP-TOTAL-001", &h1, false);
+    let (st, d) = detail(&cfg, &ex, "SHOP-TOTAL-001");
+    assert_eq!(st, Status::Stale);
+    assert!(d.contains("though the pin @") && d.contains("re-seal"), "{d}");
+
+    // The legitimate path: the tester reviews the test against the edited spec, runs it red, seals again.
+    write_junit(&root, "SHOP-TOTAL-001", &h1, true);
+    seal_cart(&cfg, &root, false).unwrap();
+    write_junit(&root, "SHOP-TOTAL-001", &h1, false);
+    assert_eq!(at(&statuses(&cfg, &ex), "SHOP-TOTAL-001", "unit"), Status::Pass);
+}
+
+#[test]
+fn seal_refuses_a_stale_or_orphaned_case() {
+    let (root, cfg, _ex, h1) = one_case_project("seal-stale", CONFIG);
+    write_junit(&root, "SHOP-TOTAL-001", "0000", true);
+    let e = seal_cart(&cfg, &root, false).unwrap_err();
+    assert!(e.contains("pinned @0000") && e.contains(&format!("spec is @{h1}")), "{e}");
+    write_junit(&root, "SHOP-GONE-001", &h1, true);
+    let e = seal_cart(&cfg, &root, false).unwrap_err();
+    assert!(e.contains("SHOP-GONE-001") && e.contains("not in any spec"), "{e}");
+    assert!(!manifest_path(&root).exists());
+}
+
+#[test]
+fn a_file_sealed_without_a_record_of_the_example_is_stale() {
+    let (root, cfg, ex, h1) = one_case_project("no-record", CONFIG);
+    write_junit(&root, "SHOP-TOTAL-001", &h1, false);
+    let content = fs::read_to_string(root.join("src/cart.test.ts")).unwrap();
+    let mut m = Manifest::default();
+    m.files.insert("src/cart.test.ts".into(), Entry { sha256: seal::digest(&content), ..Default::default() });
+    m.save(&manifest_path(&root)).unwrap();
+    assert_eq!(at(&statuses(&cfg, &ex), "SHOP-TOTAL-001", "unit"), Status::Stale);
+}
+
+#[test]
+fn whitespace_edits_inside_a_sealed_file_are_modified() {
+    let (root, cfg, ex, h1) = one_case_project("whitespace", CONFIG);
+    let original = "scenario(SHOP_TOTAL_001, 'ab12', (t) => {\n  const [k, v] = line.split(': ');\n  return t.check(v === 'not found');\n});\n";
+    fs::write(root.join("src/cart.test.ts"), original).unwrap();
+    write_junit(&root, "SHOP-TOTAL-001", &h1, true);
+    seal_cart(&cfg, &root, false).unwrap();
+    write_junit(&root, "SHOP-TOTAL-001", &h1, false);
+    assert_eq!(at(&statuses(&cfg, &ex), "SHOP-TOTAL-001", "unit"), Status::Pass);
+
+    for edited in [
+        original.replace("split(': ')", "split(':')"),
+        original.replace("'not found'", "'notfound'"),
+        original.replace("return t.check", "return\n  t.check"),
+    ] {
+        fs::write(root.join("src/cart.test.ts"), &edited).unwrap();
+        assert_eq!(at(&statuses(&cfg, &ex), "SHOP-TOTAL-001", "unit"), Status::Modified, "{edited}");
+    }
+    // A checkout with CRLF line endings is the same file.
+    fs::write(root.join("src/cart.test.ts"), original.replace('\n', "\r\n")).unwrap();
+    assert_eq!(at(&statuses(&cfg, &ex), "SHOP-TOTAL-001", "unit"), Status::Pass);
+}
+
+/// SHOP-TOTAL-001 in src/cart.test.ts and SHOP-TOTAL-002 in src/two.test.ts, both sealed red, now passing.
+fn two_sealed_files(name: &str) -> (PathBuf, Config, String) {
+    let (root, cfg, ex, h1) = one_case_project(name, CONFIG);
+    let h2 = hash(&ex, "SHOP-TOTAL-002");
+    fs::write(root.join("src/two.test.ts"), "scenario(SHOP_TOTAL_002, 'cd34', () => {});\n").unwrap();
+    let junit = |failing: bool| {
+        let body = if failing { r#"<failure message="not implemented"/>"# } else { "" };
+        format!(
+            r#"<testsuite><testcase classname="src/cart.test.ts" name="SHOP-TOTAL-001@{h1}: One">{body}</testcase><testcase classname="src/two.test.ts" name="SHOP-TOTAL-002@{h2}: Two">{body}</testcase></testsuite>"#
+        )
+    };
+    fs::write(root.join("reports/junit.xml"), junit(true)).unwrap();
+    let files = [PathBuf::from("src/cart.test.ts"), PathBuf::from("src/two.test.ts")];
+    let out = seal::seal_files(&cfg, &ex, &files, &manifest_path(&root), false).unwrap();
+    assert_eq!(out.sealed.len(), 2);
+    fs::write(root.join("reports/junit.xml"), junit(false)).unwrap();
+    (root, cfg, h1)
+}
+
+/// SPEC without SHOP-TOTAL-002.
+fn spec_without_002() -> String {
+    let start = SPEC.find("    @SHOP-TOTAL-002").unwrap();
+    let end = SPEC.find("    @SHOP-TOTAL-003").unwrap();
+    format!("{}{}", &SPEC[..start], &SPEC[end..])
+}
+
+fn problems(cfg: &Config) -> Vec<String> {
+    gate(cfg, &examples(cfg), None).unwrap().problems
+}
+
+#[test]
+fn a_deleted_example_and_its_sealed_file_fail_the_gate() {
+    let (root, cfg, h1) = two_sealed_files("removed");
+    assert!(problems(&cfg).is_empty(), "{:?}", problems(&cfg));
+
+    // The coder deletes the example from the spec and its test file, and reruns the tests.
+    fs::write(root.join("specs/shop.feature"), spec_without_002()).unwrap();
+    fs::remove_file(root.join("src/two.test.ts")).unwrap();
+    write_junit(&root, "SHOP-TOTAL-001", &h1, false);
+    let p = problems(&cfg);
+    assert!(p.iter().any(|p| p.contains("src/two.test.ts is sealed but no longer exists") && p.contains("seal --remove")), "{p:?}");
+
+    // The legitimate path: the tester drops the entry, in the protected manifest.
+    let removed = seal::remove_files(&cfg, &[PathBuf::from("src/two.test.ts")], &manifest_path(&root)).unwrap();
+    assert_eq!(removed, vec!["src/two.test.ts".to_string()]);
+    assert!(problems(&cfg).is_empty());
+    assert_eq!(at(&statuses(&cfg, &examples(&cfg)), "SHOP-TOTAL-001", "unit"), Status::Pass);
+    assert!(seal::remove_files(&cfg, &[PathBuf::from("src/two.test.ts")], &manifest_path(&root)).is_err());
+}
+
+#[test]
+fn a_deleted_example_whose_sealed_test_remains_fails_the_gate() {
+    let (root, cfg, h1) = two_sealed_files("removed-case");
+    // The example goes; its sealed file stays untouched.
+    fs::write(root.join("specs/shop.feature"), spec_without_002()).unwrap();
+    let p = problems(&cfg);
+    assert!(p.iter().any(|p| p.contains("src/two.test.ts: sealed case(s) in no spec") && p.contains("SHOP-TOTAL-002@")), "{p:?}");
+
+    // The legitimate path: the tester takes the test out of the file, runs the tests and re-seals.
+    fs::write(root.join("src/two.test.ts"), "// nothing left\n").unwrap();
+    write_junit(&root, "SHOP-TOTAL-001", &h1, false);
+    seal::seal_files(&cfg, &examples(&cfg), &[PathBuf::from("src/two.test.ts")], &manifest_path(&root), false).unwrap();
+    assert!(problems(&cfg).is_empty());
 }

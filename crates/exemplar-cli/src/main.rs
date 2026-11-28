@@ -54,10 +54,14 @@ enum Cmd {
     },
     /// Record finished test files in exemplar.seals.json, with proof each case was red.
     Seal {
+        #[arg(required = true)]
         files: Vec<PathBuf>,
         /// Seal files whose cases pass (or have no result) too; recorded as `green`.
-        #[arg(long)]
+        #[arg(long, conflicts_with = "remove")]
         allow_green: bool,
+        /// Drop these files from the manifest instead (they need not exist).
+        #[arg(long)]
+        remove: bool,
     },
     /// Run a test command as a new run: a fresh results directory and run ID for the SDKs
     /// (EXEMPLAR_RESULTS_DIR, EXEMPLAR_RUN_ID), recorded as the latest run when it exits.
@@ -101,7 +105,7 @@ fn run(cli: Cli) -> Result<ExitCode, String> {
     match cli.cmd {
         Cmd::Lint => {
             let specs = specs(&cfg)?;
-            let findings = lint::lint(&specs, &cfg.layer_names());
+            let findings = lint::lint_with(&specs, &cfg.layer_names(), cfg.lint_options());
             let errors = findings.iter().filter(|f| f.severity == lint::Severity::Error).count();
             if cli.json {
                 println!("{}", serde_json::to_string_pretty(&findings).unwrap());
@@ -216,9 +220,16 @@ fn run(cli: Cli) -> Result<ExitCode, String> {
             }
             Ok(ExitCode::SUCCESS)
         }
-        Cmd::Seal { files, allow_green } => {
+        Cmd::Seal { files, allow_green, remove } => {
             let manifest = cfg.root.join(seal::MANIFEST_NAME);
-            let out = seal::seal_files(&cfg, &files, &manifest, allow_green)?;
+            if remove {
+                for path in seal::remove_files(&cfg, &files, &manifest)? {
+                    println!("removed {path}");
+                }
+                return Ok(ExitCode::SUCCESS);
+            }
+            let all = all_resolved(&specs(&cfg)?);
+            let out = seal::seal_files(&cfg, &all, &files, &manifest, allow_green)?;
             for w in &out.warnings {
                 eprintln!("warn  {w}");
             }
@@ -240,7 +251,7 @@ fn run(cli: Cli) -> Result<ExitCode, String> {
             let specs = specs(&cfg)?;
             let all = all_resolved(&specs);
             let mut rep = gate::gate(&cfg, &all, seals.as_deref())?;
-            rep.lint = lint::lint(&specs, &cfg.layer_names());
+            rep.lint = lint::lint_with(&specs, &cfg.layer_names(), cfg.lint_options());
             if let Some(p) = report {
                 gate::write_json(&rep, &p).map_err(|e| e.to_string())?;
             }
