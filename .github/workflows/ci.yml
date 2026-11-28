@@ -168,7 +168,9 @@ jobs:
             # Gate with the base branch's copies (so the report says what they make of the
             # tree), then fail regardless: a change to the manifest or config that passed
             # here would merge and become the trusted copy for every later PR.
-            echo "::error title=Re-seal needs a code owner::This PR changes exemplar.seals.json or exemplar.toml. It fails until a code owner of exemplar.seals.json (${approvers:-none listed in the base branch's .github/CODEOWNERS}) approves its head commit; meanwhile it is gated with the base branch's copies."
+            owners="none listed in the base branch's .github/CODEOWNERS"
+            if [ -n "$approvers" ]; then owners=$(echo "$approvers" | paste -sd, -); fi
+            echo "::error title=Re-seal needs a code owner::This PR changes exemplar.seals.json or exemplar.toml. It fails until a code owner of exemplar.seals.json ($owners) approves its head commit; meanwhile it is gated with the base branch's copies."
             cp "$T/exemplar.toml" exemplar.toml
             echo "seals=$T/exemplar.seals.json" >> "$GITHUB_OUTPUT"
             echo "unapproved=true" >> "$GITHUB_OUTPUT"
