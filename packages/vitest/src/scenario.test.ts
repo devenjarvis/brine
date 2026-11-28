@@ -38,7 +38,7 @@ describe('scenario with a pinned hash', () => {
 		let ran = 0;
 		scenario(SINGLE, '85fe', (s) => {
 			s.when(() => ran++);
-			s.then(() => ran++);
+			s.then(() => expect(++ran).toBe(2));
 		});
 		expect(registered.map((r) => r.name)).toEqual(['SHOP-001@85fe: Buying one thing']);
 		await registered[0].body();
