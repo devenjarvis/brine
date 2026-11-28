@@ -1,19 +1,20 @@
 # Exemplar
 
-Strict behavior specs (rules plus concrete examples) that compile to tests,
+Strict behavior specs (rules plus concrete examples) in valid Gherkin, compiled to tests,
 and a gate that checks every example is covered by a passing, current test.
 Built for agent-first teams: a person agrees on the rules, a tester agent
 writes tests from the spec alone, a coder agent makes them pass.
 
-```
-Rule R4: A booking reserves its cookies: on-hand inventory drops by each quantity booked, even below zero
-  Not: a booking is refused because the troop is short
+```gherkin
+  Rule: R4 A booking reserves its cookies: on-hand inventory drops by each quantity booked, even below zero
+    Not: a booking is refused because the troop is short
 
-  Example PICK-INV-002 [api]: Booking more than the troop has
-    Given the troop has 20 Samoas on hand
-    When a parent books 21 Samoas
-    Then the booking is pending
-    And the troop has -1 Samoas on hand
+    @PICK-INV-002 @api
+    Example: Booking more than the troop has
+      Given the troop has 20 Samoas on hand
+      When a parent books 21 Samoas
+      Then the booking is pending
+      And the troop has -1 Samoas on hand
 ```
 
 ```ts
@@ -33,19 +34,24 @@ scenario(PICK_INV_002, (s) => {
 | `crates/exemplar-cli` | The `exemplar` binary. |
 | `packages/vitest` | `@exemplar/vitest`: `scenario()` / `scenario.rows()` for Vitest. |
 | `conformance/cases` | Golden inputs and outputs every implementation must match. |
+| `conformance/gherkin` | Checks every conformance file with Cucumber's own Gherkin parser. |
 
 ## The format
 
-- `Feature PREFIX: Title`, then free description lines.
-- `Terms:` with `name: definition` lines.
-- `Rule Rn: statement`, then optional `Always:` (invariants) and `Not:`
-  (exclusions), then its examples. Rules are spread through the file, each
-  followed by its own examples.
-- `Example ID [layers]: Title` with `Given/When/Then/And/But` steps, or
-  `Examples ID [layers]: Title` with `<placeholders>` and a table whose first
-  column is `row` (lowercase IDs: `a`, `b`, ...). Each row is its own case
-  (`PICK-LEAD-001a`).
-- IDs are written by `exemplar fmt` (`<PREFIX>-<NNN>`) and never change.
+Specs are `.feature` files in valid Gherkin, so editors, GitHub and Cucumber
+tooling all read them. Exemplar reads the same files strictly:
+
+- `Feature: Title`, then `Prefix: PICK` (the ID prefix), free description
+  lines, and an optional `Terms:` block of `name: definition` lines.
+- `Rule: Rn statement`, then optional `Always:` (invariants) and `Not:`
+  (exclusions) lines, then its examples. Nothing else under a `Rule:`.
+- Each example is tagged with its ID and layers (`@PICK-SEAT-001 @api`) and is
+  an `Example:` (or `Scenario:`) with `Given/When/Then/And/But` steps, or a
+  `Scenario Outline:` with `<placeholders>` and one `Examples:` table whose
+  first column is `row` (lowercase IDs: `a`, `b`, ...). Each row is its own
+  case (`PICK-LEAD-001a`).
+- `Background:` is refused: each example states its own Givens.
+- ID tags are written by `exemplar fmt` (`@<PREFIX>-<NNN>`) and never change.
 - Typed values: `"quoted"` strings, `$22.50` money (integer cents in code),
   `2026-03-02` dates, `15:30` times, numbers.
 - Strict: lint rejects hedging words outside quotes (`should`, `may`, `TBD`,
@@ -76,7 +82,7 @@ case as `pass`, `missing`, `failing`, `skipped`, `stale`, `modified` or
 ## Configuration (`exemplar.toml`)
 
 ```toml
-specs = ["specs/**/*.exemplar"]
+specs = ["specs/**/*.feature"]
 require_seal = true
 
 [[layer]]            # first match wins: narrower globs first
@@ -100,11 +106,12 @@ cargo test                       # unit, gate and conformance tests
 EXEMPLAR_BLESS=1 cargo test      # rewrite conformance goldens (review the diff)
 cargo install --path crates/exemplar-cli
 cd packages/vitest && npm install --legacy-peer-deps && npx vitest run && npx tsc --noEmit
+cd conformance/gherkin && npm install && npm run check   # valid Gherkin, by Cucumber's parser
 ```
 
 ## Not built yet
 
 - Go SDK (`exemplar gen go` and a `spec.Scenario` package for `go test -json`).
 - Property tests from `Always:` lines.
-- Editor support: syntax highlighting, and a lossless `exemplar fmt --to gherkin`.
+- Editor support beyond Gherkin's own (diagnostics from `exemplar lint`).
 - Publishing: crates.io, npm, and prebuilt binaries for CI.

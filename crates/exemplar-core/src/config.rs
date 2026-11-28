@@ -1,7 +1,7 @@
 //! `exemplar.toml`, read from the project root.
 //!
 //! ```toml
-//! specs = ["specs/**/*.exemplar"]
+//! specs = ["specs/**/*.feature"]
 //! require_seal = true
 //!
 //! # First match wins, so list narrower globs first.
@@ -54,7 +54,7 @@ pub struct Results {
 }
 
 fn default_specs() -> Vec<String> {
-    vec!["specs/**/*.exemplar".into()]
+    vec!["specs/**/*.feature".into()]
 }
 
 impl Default for Config {

@@ -3,7 +3,7 @@
     "id": "SHOP-TOTAL-007",
     "hash": "49f7",
     "feature": "SHOP",
-    "spec_path": "input.exemplar",
+    "spec_path": "input.feature",
     "rule_id": "R1",
     "rule_text": "A cart total is the sum of its prices",
     "title": "One item",
@@ -38,7 +38,7 @@
     "id": "SHOP-008",
     "hash": "48fd",
     "feature": "SHOP",
-    "spec_path": "input.exemplar",
+    "spec_path": "input.feature",
     "rule_id": "R1",
     "rule_text": "A cart total is the sum of its prices",
     "title": "Two items",
@@ -71,15 +71,13 @@
   },
   {
     "id": "SHOP-009",
-    "hash": "1e5a",
+    "hash": "4709",
     "feature": "SHOP",
-    "spec_path": "input.exemplar",
+    "spec_path": "input.feature",
     "rule_id": "R1",
     "rule_text": "A cart total is the sum of its prices",
     "title": "Many items",
-    "layers": [
-      "unit"
-    ],
+    "layers": [],
     "steps": [
       {
         "keyword": "Given",

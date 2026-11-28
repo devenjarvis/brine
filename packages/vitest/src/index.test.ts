@@ -5,7 +5,7 @@ const EX = {
 	id: 'PICK-INV-002',
 	hash: '97c8',
 	feature: 'PICK',
-	spec: 'specs/booking.exemplar',
+	spec: 'specs/booking.feature',
 	rule: { id: 'R4', text: 'A booking reserves its cookies' },
 	title: 'Booking more than the troop has',
 	layers: ['api'],

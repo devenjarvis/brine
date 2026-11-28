@@ -1,0 +1,13 @@
+{
+	"name": "exemplar-gherkin-check",
+	"private": true,
+	"type": "module",
+	"description": "Checks that every conformance input is valid Gherkin, using Cucumber's own parser",
+	"scripts": {
+		"check": "node check.mjs ../cases/*/input.feature ../cases/*/expected.fmt.feature"
+	},
+	"dependencies": {
+		"@cucumber/gherkin": "^43.0.0",
+		"@cucumber/messages": "*"
+	}
+}

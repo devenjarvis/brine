@@ -1,4 +1,4 @@
-//! The parsed shape of an `.exemplar` file.
+//! The parsed shape of a spec (`.feature`) file.
 
 use serde::Serialize;
 
@@ -47,9 +47,9 @@ pub struct Statement {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum ExampleKind {
-    /// `Example`: one concrete case.
+    /// `Example:` (or `Scenario:`): one concrete case.
     Single,
-    /// `Examples`: a step template plus a table of rows.
+    /// `Scenario Outline:`: a step template plus an `Examples:` table of rows.
     Table,
 }
 
@@ -62,7 +62,10 @@ pub struct Example {
     pub title: String,
     pub steps: Vec<Step>,
     pub table: Option<Table>,
+    /// The `Example:` / `Scenario Outline:` line.
     pub line: usize,
+    /// The tag line above it (`@PICK-SEAT-001 @api`), if any.
+    pub tag_line: Option<usize>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]

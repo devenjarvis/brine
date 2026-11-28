@@ -6,9 +6,9 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::path::PathBuf;
 
-const SPEC: &str = "Feature SHOP: Shop\n\nRule R1: A cart total is the sum of its prices\n  Example SHOP-TOTAL-001 [unit]: One item\n    Given a cart with one $6 item\n    Then the total is $6.00\n\n  Example SHOP-TOTAL-002 [unit, api]: Two items\n    Given a cart with two $6 items\n    Then the total is $12.00\n\n  Examples SHOP-TOTAL-003 [unit]: Many\n    Given <n> items\n    Then the total is <total>\n    | row | n | total |\n    | a   | 1 | $6    |\n    | b   | 2 | $12   |\n";
+const SPEC: &str = "Feature: Shop\n  Prefix: SHOP\n\n  Rule: R1 A cart total is the sum of its prices\n    @SHOP-TOTAL-001 @unit\n    Example: One item\n      Given a cart with one $6 item\n      Then the total is $6.00\n\n    @SHOP-TOTAL-002 @unit @api\n    Example: Two items\n      Given a cart with two $6 items\n      Then the total is $12.00\n\n    @SHOP-TOTAL-003 @unit\n    Scenario Outline: Many\n      Given <n> items\n      Then the total is <total>\n      Examples:\n        | row | n | total |\n        | a   | 1 | $6    |\n        | b   | 2 | $12   |\n";
 
-const CONFIG: &str = "specs = [\"specs/*.exemplar\"]\nrequire_seal = true\n\n[[layer]]\nname = \"api\"\ntests = [\"api/**/*.test.ts\"]\n\n[[layer]]\nname = \"unit\"\ntests = [\"src/**/*.test.ts\"]\n\n[results]\njunit = [\"reports/*.xml\"]\nbase = { \"reports/api.xml\" = \"api\" }\n";
+const CONFIG: &str = "specs = [\"specs/*.feature\"]\nrequire_seal = true\n\n[[layer]]\nname = \"api\"\ntests = [\"api/**/*.test.ts\"]\n\n[[layer]]\nname = \"unit\"\ntests = [\"src/**/*.test.ts\"]\n\n[results]\njunit = [\"reports/*.xml\"]\nbase = { \"reports/api.xml\" = \"api\" }\n";
 
 fn project(name: &str) -> PathBuf {
     let root = std::env::temp_dir().join(format!("exemplar-gate-{name}-{}", std::process::id()));
@@ -17,7 +17,7 @@ fn project(name: &str) -> PathBuf {
         fs::create_dir_all(root.join(d)).unwrap();
     }
     fs::write(root.join("exemplar.toml"), CONFIG).unwrap();
-    fs::write(root.join("specs/shop.exemplar"), SPEC).unwrap();
+    fs::write(root.join("specs/shop.feature"), SPEC).unwrap();
     root
 }
 

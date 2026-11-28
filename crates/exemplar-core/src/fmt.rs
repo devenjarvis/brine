@@ -1,8 +1,9 @@
-//! `exemplar fmt`: give new examples their IDs and align tables. Nothing else changes.
+//! `exemplar fmt`: give new examples their ID tags and align tables. Nothing else changes.
 //!
-//! An example written without an ID (`Example [api]: Title`) gets
-//! `<PREFIX>-<NNN>`, one above the highest number used in the feature. Once
-//! written, an ID never changes: tests, tickets and history point at it.
+//! An example written without an ID tag gets `@<PREFIX>-<NNN>`, one above
+//! the highest number used in the feature: added at the front of its tag line
+//! (`@api` -> `@PICK-016 @api`), or on a new tag line above it. Once written,
+//! an ID never changes: tests, tickets and history point at it.
 
 use crate::model::*;
 use crate::parse::{parse, ParseError};
@@ -10,6 +11,7 @@ use regex::Regex;
 
 pub struct FmtResult {
     pub output: String,
+    /// (line of the example header in the input, assigned ID)
     pub assigned: Vec<(usize, String)>,
 }
 
@@ -29,24 +31,36 @@ pub fn format(path: &str, source: &str) -> Result<FmtResult, ParseError> {
 
     let mut lines: Vec<String> = source.lines().map(String::from).collect();
     let mut assigned = vec![];
+    // (index to insert before, line) for examples with no tag line at all; applied bottom-up.
+    let mut inserts: Vec<(usize, String)> = vec![];
 
     for rule in &f.rules {
         for ex in &rule.examples {
-            if ex.id.is_none() {
-                let id = format!("{}-{:03}", f.prefix, next);
-                next += 1;
-                let idx = ex.line - 1;
-                let raw = &lines[idx];
-                let indent: String = raw.chars().take_while(|c| c.is_whitespace()).collect();
-                let keyword = if ex.kind == ExampleKind::Table { "Examples" } else { "Example" };
-                let rest = raw.trim()[keyword.len()..].trim_start().to_string();
-                lines[idx] = format!("{indent}{keyword} {id} {rest}");
-                assigned.push((ex.line, id));
-            }
             if let Some(t) = &ex.table {
                 align_table(&mut lines, t);
             }
+            if ex.id.is_some() {
+                continue;
+            }
+            let id = format!("{}-{:03}", f.prefix, next);
+            next += 1;
+            assigned.push((ex.line, id.clone()));
+            match ex.tag_line {
+                Some(tl) => {
+                    let raw = &lines[tl - 1];
+                    let indent: String = raw.chars().take_while(|c| c.is_whitespace()).collect();
+                    lines[tl - 1] = format!("{indent}@{id} {}", raw.trim());
+                }
+                None => {
+                    let raw = &lines[ex.line - 1];
+                    let indent: String = raw.chars().take_while(|c| c.is_whitespace()).collect();
+                    inserts.push((ex.line - 1, format!("{indent}@{id}")));
+                }
+            }
         }
+    }
+    for (idx, line) in inserts.into_iter().rev() {
+        lines.insert(idx, line);
     }
 
     let mut output = lines.join("\n");
@@ -79,12 +93,12 @@ mod tests {
 
     #[test]
     fn assigns_next_ids_and_aligns() {
-        let src = "Feature PICK: P\n\nRule R1: X\n  Example PICK-SEAT-004 [api]: A\n    Given a\n    Then b\n  Example [api]: B\n    Given a\n    Then b\n  Examples [unit]: C\n    Given <n>\n    Then <n>\n    | row | n |\n    | a | 100 |\n";
+        let src = "Feature: P\n  Prefix: PICK\n\n  Rule: R1 X\n    @PICK-SEAT-004 @api\n    Example: A\n      Given a\n      Then b\n\n    @api\n    Example: B\n      Given a\n      Then b\n\n    Scenario Outline: C\n      Given <n>\n      Then <n>\n      Examples:\n        | row | n |\n        | a | 100 |\n";
         let r = format("t", src).unwrap();
         assert_eq!(r.assigned.iter().map(|a| a.1.as_str()).collect::<Vec<_>>(), vec!["PICK-005", "PICK-006"]);
-        assert!(r.output.contains("  Example PICK-005 [api]: B"));
-        assert!(r.output.contains("  Examples PICK-006 [unit]: C"));
-        assert!(r.output.contains("    | row | n   |\n    | a   | 100 |"));
+        assert!(r.output.contains("    @PICK-005 @api\n    Example: B"));
+        assert!(r.output.contains("    @PICK-006\n    Scenario Outline: C"));
+        assert!(r.output.contains("        | row | n   |\n        | a   | 100 |"));
         // Idempotent.
         assert_eq!(format("t", &r.output).unwrap().output, r.output);
     }

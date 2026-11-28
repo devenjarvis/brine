@@ -109,7 +109,7 @@ pub fn lint(specs: &[Spec], known_layers: &[String]) -> Vec<Finding> {
             for ex in &rule.examples {
                 let label = ex.id.clone().unwrap_or_else(|| format!("example at line {}", ex.line));
                 match &ex.id {
-                    None => push("E002", Severity::Error, ex.line, format!("{label} has no ID; run `exemplar fmt`")),
+                    None => push("E002", Severity::Error, ex.line, format!("{label} has no ID tag; run `exemplar fmt`")),
                     Some(id) => {
                         if !id_re().is_match(id) {
                             push("E011", Severity::Error, ex.line, format!("ID {id} must look like {}-NAME-001", f.prefix));
@@ -125,7 +125,7 @@ pub fn lint(specs: &[Spec], known_layers: &[String]) -> Vec<Finding> {
                 }
 
                 if ex.layers.is_empty() {
-                    push("E008", Severity::Error, ex.line, format!("{label} names no layer, e.g. [api]"));
+                    push("E008", Severity::Error, ex.line, format!("{label} names no layer: add a tag like @api"));
                 }
                 for layer in &ex.layers {
                     if !known_layers.is_empty() && !known_layers.contains(layer) {
@@ -168,15 +168,15 @@ pub fn lint(specs: &[Spec], known_layers: &[String]) -> Vec<Finding> {
                     .collect();
                 match (ex.kind, &ex.table) {
                     (ExampleKind::Single, Some(t)) => {
-                        push("E005", Severity::Error, t.line, format!("{label} has a table; use `Examples`"))
+                        push("E005", Severity::Error, t.line, format!("{label} has a table; use `Scenario Outline:`"))
                     }
                     (ExampleKind::Single, None) => {
                         for p in &used {
-                            push("E005", Severity::Error, ex.line, format!("placeholder <{p}> outside an `Examples` table"));
+                            push("E005", Severity::Error, ex.line, format!("placeholder <{p}> outside a Scenario Outline"));
                         }
                     }
                     (ExampleKind::Table, None) => {
-                        push("E005", Severity::Error, ex.line, format!("{label} is `Examples` but has no table"))
+                        push("E005", Severity::Error, ex.line, format!("{label} is a Scenario Outline with no `Examples:` table"))
                     }
                     (ExampleKind::Table, Some(t)) => {
                         if t.headers.first().map(String::as_str) != Some("row") {
@@ -218,11 +218,11 @@ mod tests {
     use crate::parse::parse;
 
     fn codes(src: &str) -> Vec<&'static str> {
-        let s = parse("t.exemplar", src).unwrap();
+        let s = parse("t.feature", src).unwrap();
         lint(&[s], &["api".into(), "unit".into()]).into_iter().map(|f| f.code).collect()
     }
 
-    const OK: &str = "Feature PICK: P\n\nRule R1: A slot holds one booking per seat\n  Example PICK-SEAT-001 [api]: X\n    Given 1 booking\n    When a parent books\n    Then the booking is pending\n";
+    const OK: &str = "Feature: P\n  Prefix: PICK\n\n  Rule: R1 A slot holds one booking per seat\n    @PICK-SEAT-001 @api\n    Example: X\n      Given 1 booking\n      When a parent books\n      Then the booking is pending\n";
 
     #[test]
     fn clean_spec_has_no_findings() {
@@ -237,18 +237,18 @@ mod tests {
 
     #[test]
     fn missing_id_unknown_layer_no_then() {
-        let src = "Feature PICK: P\n\nRule R1: X\n  Example [web]: X\n    Given a\n    When b\n";
+        let src = "Feature: P\n  Prefix: PICK\n\n  Rule: R1 X\n    @web\n    Example: X\n      Given a\n      When b\n";
         assert_eq!(codes(src), vec!["E002", "E008", "E007"]);
     }
 
     #[test]
     fn placeholders_need_a_table_column() {
-        let src = "Feature PICK: P\n\nRule R1: X\n  Examples PICK-A-001 [unit]: X\n    Given <now>\n    Then <ok>\n    | row | now | extra |\n    | a   | 1   | 2     |\n";
+        let src = "Feature: P\n  Prefix: PICK\n\n  Rule: R1 X\n    @PICK-A-001 @unit\n    Scenario Outline: X\n      Given <now>\n      Then <ok>\n      Examples:\n        | row | now | extra |\n        | a   | 1   | 2     |\n";
         assert_eq!(codes(src), vec!["E005", "W001"]);
     }
 
     #[test]
     fn rule_without_checks() {
-        assert_eq!(codes("Feature PICK: P\n\nRule R1: X\n"), vec!["E003"]);
+        assert_eq!(codes("Feature: P\n  Prefix: PICK\n\n  Rule: R1 X\n"), vec!["E003"]);
     }
 }

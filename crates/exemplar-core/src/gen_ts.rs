@@ -1,4 +1,4 @@
-//! `exemplar gen ts`: one typed module per spec, next to it (`booking.exemplar` -> `booking.gen.ts`).
+//! `exemplar gen ts`: one typed module per spec, next to it (`booking.feature` -> `booking.gen.ts`).
 
 use crate::resolve::{Resolved, ResolvedStep};
 use crate::values::Value;
@@ -13,7 +13,7 @@ pub fn const_name(id: &str) -> String {
 
 /// Where a spec's generated module goes.
 pub fn module_path(spec_path: &str) -> String {
-    match spec_path.strip_suffix(".exemplar") {
+    match spec_path.strip_suffix(".feature") {
         Some(stem) => format!("{stem}.gen.ts"),
         None => format!("{spec_path}.gen.ts"),
     }

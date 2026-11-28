@@ -1,9 +1,9 @@
-input.exemplar:4: error E004: hedging word `should` in rule R1
-input.exemplar:5: error E007: SHOP-CART-001 has no `Then`
-input.exemplar:9: error E001: duplicate ID SHOP-CART-001 (also input.exemplar:5)
-input.exemplar:9: error E008: unknown layer `web` (exemplar.toml has: unit, api, ui, e2e)
-input.exemplar:9: error E005: placeholder <count> outside an `Examples` table
-input.exemplar:16: error E006: the first column must be `row`
-input.exemplar:17: error E006: row id `A` must be lowercase letters
-input.exemplar:16: warning W001: column `spare` is never used in a step
-input.exemplar:19: error E003: rule R2 has no example and no `Always:`; a rule nobody checks is a wish
+input.feature:5: error E004: hedging word `should` in rule R1
+input.feature:7: error E007: SHOP-CART-001 has no `Then`
+input.feature:12: error E001: duplicate ID SHOP-CART-001 (also input.feature:7)
+input.feature:12: error E008: unknown layer `web` (exemplar.toml has: unit, api, ui, e2e)
+input.feature:12: error E005: placeholder <count> outside a Scenario Outline
+input.feature:21: error E006: the first column must be `row`
+input.feature:22: error E006: row id `A` must be lowercase letters
+input.feature:21: warning W001: column `spare` is never used in a step
+input.feature:24: error E003: rule R2 has no example and no `Always:`; a rule nobody checks is a wish
