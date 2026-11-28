@@ -52,13 +52,21 @@ enum Cmd {
         #[arg(long)]
         write: bool,
     },
-    /// Seal finished test files so later edits show up in the gate.
-    Seal { files: Vec<PathBuf> },
+    /// Record finished test files in exemplar.seals.json, with proof each case was red.
+    Seal {
+        files: Vec<PathBuf>,
+        /// Seal files whose cases pass (or have no result) too; recorded as `green`.
+        #[arg(long)]
+        allow_green: bool,
+    },
     /// Every example passes, current and sealed, at every layer it names.
     Gate {
         /// Also write the report as JSON here.
         #[arg(long)]
         report: Option<PathBuf>,
+        /// Seal manifest to check against (default: exemplar.seals.json under the root).
+        #[arg(long)]
+        seals: Option<PathBuf>,
     },
 }
 
@@ -180,7 +188,7 @@ fn run(cli: Cli) -> Result<ExitCode, String> {
             let r = all.iter().find(|r| r.id == id).ok_or_else(|| format!("no example {id}"))?;
             let path = cfg.root.join(&out);
             let exists = path.exists();
-            let code = scaffold::scaffold(r, &out, !exists || !write);
+            let code = scaffold::scaffold(r, &out, !exists || !write)?;
             if write {
                 let mut content = std::fs::read_to_string(&path).unwrap_or_default();
                 if !content.is_empty() && !content.ends_with("\n\n") {
@@ -197,18 +205,30 @@ fn run(cli: Cli) -> Result<ExitCode, String> {
             }
             Ok(ExitCode::SUCCESS)
         }
-        Cmd::Seal { files } => {
-            for f in files {
-                let p = if f.is_absolute() { f.clone() } else { cfg.root.join(&f) };
-                let content = std::fs::read_to_string(&p).map_err(|e| format!("{}: {e}", p.display()))?;
-                std::fs::write(&p, seal::seal(&content)).map_err(|e| e.to_string())?;
-                println!("sealed {} ({})", f.display(), seal::digest(&content));
+        Cmd::Seal { files, allow_green } => {
+            let manifest = cfg.root.join(seal::MANIFEST_NAME);
+            let out = seal::seal_files(&cfg, &files, &manifest, allow_green)?;
+            for w in &out.warnings {
+                eprintln!("warn  {w}");
             }
-            Ok(ExitCode::SUCCESS)
+            for (path, entry) in &out.sealed {
+                println!("sealed {path}: {} red, {} green", entry.red.len(), entry.green.len());
+            }
+            for (path, cases) in &out.refused {
+                eprintln!(
+                    "refused {path}: these cases did not fail before sealing (passing, skipped, or no result): {}\n  \
+                     A test that passes without the implementation proves nothing. Fix the test, or pass --allow-green \
+                     if the example describes behaviour that already exists.",
+                    cases.join(", ")
+                );
+            }
+            Ok(if out.refused.is_empty() { ExitCode::SUCCESS } else { ExitCode::FAILURE })
         }
-        Cmd::Gate { report } => {
-            let all = all_resolved(&specs(&cfg)?);
-            let rep = gate::gate(&cfg, &all)?;
+        Cmd::Gate { report, seals } => {
+            let specs = specs(&cfg)?;
+            let all = all_resolved(&specs);
+            let mut rep = gate::gate(&cfg, &all, seals.as_deref())?;
+            rep.lint = lint::lint(&specs, &cfg.layer_names());
             if let Some(p) = report {
                 gate::write_json(&rep, &p).map_err(|e| e.to_string())?;
             }

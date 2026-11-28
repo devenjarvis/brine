@@ -5,7 +5,7 @@ import type { ExampleSpec } from '@exemplar/vitest';
 /** PICK-SEAT-001: Booking the last seat */
 export const PICK_SEAT_001 = {
 	id: "PICK-SEAT-001",
-	hash: "4feb",
+	hash: "6a8a",
 	feature: "PICK",
 	spec: "input.feature",
 	rule: { id: "R1", text: "An active booking holds one seat, and a slot never has more active bookings than seats" },
@@ -22,7 +22,7 @@ export const PICK_SEAT_001 = {
 /** PICK-SEAT-002: A full slot is refused as full */
 export const PICK_SEAT_002 = {
 	id: "PICK-SEAT-002",
-	hash: "e9a3",
+	hash: "f47e",
 	feature: "PICK",
 	spec: "input.feature",
 	rule: { id: "R1", text: "An active booking holds one seat, and a slot never has more active bookings than seats" },
@@ -38,7 +38,7 @@ export const PICK_SEAT_002 = {
 /** PICK-SEAT-003: Two parents race for the last seat */
 export const PICK_SEAT_003 = {
 	id: "PICK-SEAT-003",
-	hash: "1ca9",
+	hash: "6836",
 	feature: "PICK",
 	spec: "input.feature",
 	rule: { id: "R1", text: "An active booking holds one seat, and a slot never has more active bookings than seats" },
@@ -54,7 +54,7 @@ export const PICK_SEAT_003 = {
 /** PICK-LEAD-001: A 2-hour lead time on Monday 2026-03-02 */
 export const PICK_LEAD_001 = {
 	id: "PICK-LEAD-001",
-	hash: "198c",
+	hash: "07b5",
 	feature: "PICK",
 	spec: "input.feature",
 	rule: { id: "R2", text: "A slot is bookable only if it starts at least the lead time after troop time now" },
@@ -78,7 +78,7 @@ export const PICK_LEAD_001 = {
 /** PICK-LEAD-002: A device clock can't move the lead time */
 export const PICK_LEAD_002 = {
 	id: "PICK-LEAD-002",
-	hash: "b0d5",
+	hash: "dcb3",
 	feature: "PICK",
 	spec: "input.feature",
 	rule: { id: "R2", text: "A slot is bookable only if it starts at least the lead time after troop time now" },
@@ -120,7 +120,7 @@ export const PICK_HOURS_001 = {
 /** PICK-INV-001: Booking reserves cookies */
 export const PICK_INV_001 = {
 	id: "PICK-INV-001",
-	hash: "0f59",
+	hash: "45f4",
 	feature: "PICK",
 	spec: "input.feature",
 	rule: { id: "R4", text: "A booking reserves its cookies: on-hand inventory drops by each quantity booked, even below zero" },
@@ -136,7 +136,7 @@ export const PICK_INV_001 = {
 /** PICK-INV-002: Booking more than the troop has */
 export const PICK_INV_002 = {
 	id: "PICK-INV-002",
-	hash: "0cbd",
+	hash: "1125",
 	feature: "PICK",
 	spec: "input.feature",
 	rule: { id: "R4", text: "A booking reserves its cookies: on-hand inventory drops by each quantity booked, even below zero" },
@@ -153,7 +153,7 @@ export const PICK_INV_002 = {
 /** PICK-INV-003: The form warns about a short troop and still books */
 export const PICK_INV_003 = {
 	id: "PICK-INV-003",
-	hash: "a5fd",
+	hash: "a435",
 	feature: "PICK",
 	spec: "input.feature",
 	rule: { id: "R4", text: "A booking reserves its cookies: on-hand inventory drops by each quantity booked, even below zero" },
@@ -170,7 +170,7 @@ export const PICK_INV_003 = {
 /** PICK-INV-004: Cancelling returns the cookies */
 export const PICK_INV_004 = {
 	id: "PICK-INV-004",
-	hash: "6ab1",
+	hash: "5405",
 	feature: "PICK",
 	spec: "input.feature",
 	rule: { id: "R4", text: "A booking reserves its cookies: on-hand inventory drops by each quantity booked, even below zero" },
@@ -187,7 +187,7 @@ export const PICK_INV_004 = {
 /** PICK-BOX-001: A wrong total from the device is ignored */
 export const PICK_BOX_001 = {
 	id: "PICK-BOX-001",
-	hash: "3eb2",
+	hash: "2a0f",
 	feature: "PICK",
 	spec: "input.feature",
 	rule: { id: "R5", text: "The server counts the boxes: a booking's total is the sum of its quantities" },
@@ -203,7 +203,7 @@ export const PICK_BOX_001 = {
 /** PICK-MAIL-001: Who gets the confirmation */
 export const PICK_MAIL_001 = {
 	id: "PICK-MAIL-001",
-	hash: "6d9a",
+	hash: "4a01",
 	feature: "PICK",
 	spec: "input.feature",
 	rule: { id: "R6", text: "The confirmation goes to the email typed, else to the email on file for the chosen volunteer when the names match" },

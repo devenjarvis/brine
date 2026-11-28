@@ -1,7 +1,7 @@
 [
   {
     "id": "PICK-SEAT-001",
-    "hash": "4feb",
+    "hash": "6a8a",
     "feature": "PICK",
     "spec_path": "input.feature",
     "rule_id": "R1",
@@ -63,7 +63,7 @@
   },
   {
     "id": "PICK-SEAT-002",
-    "hash": "e9a3",
+    "hash": "f47e",
     "feature": "PICK",
     "spec_path": "input.feature",
     "rule_id": "R1",
@@ -116,7 +116,7 @@
   },
   {
     "id": "PICK-SEAT-003",
-    "hash": "1ca9",
+    "hash": "6836",
     "feature": "PICK",
     "spec_path": "input.feature",
     "rule_id": "R1",
@@ -173,7 +173,7 @@
   },
   {
     "id": "PICK-LEAD-001",
-    "hash": "198c",
+    "hash": "07b5",
     "feature": "PICK",
     "spec_path": "input.feature",
     "rule_id": "R2",
@@ -602,7 +602,7 @@
   },
   {
     "id": "PICK-LEAD-002",
-    "hash": "b0d5",
+    "hash": "dcb3",
     "feature": "PICK",
     "spec_path": "input.feature",
     "rule_id": "R2",
@@ -1131,7 +1131,7 @@
   },
   {
     "id": "PICK-INV-001",
-    "hash": "0f59",
+    "hash": "45f4",
     "feature": "PICK",
     "spec_path": "input.feature",
     "rule_id": "R4",
@@ -1176,7 +1176,7 @@
   },
   {
     "id": "PICK-INV-002",
-    "hash": "0cbd",
+    "hash": "1125",
     "feature": "PICK",
     "spec_path": "input.feature",
     "rule_id": "R4",
@@ -1226,7 +1226,7 @@
   },
   {
     "id": "PICK-INV-003",
-    "hash": "a5fd",
+    "hash": "a435",
     "feature": "PICK",
     "spec_path": "input.feature",
     "rule_id": "R4",
@@ -1276,7 +1276,7 @@
   },
   {
     "id": "PICK-INV-004",
-    "hash": "6ab1",
+    "hash": "5405",
     "feature": "PICK",
     "spec_path": "input.feature",
     "rule_id": "R4",
@@ -1326,7 +1326,7 @@
   },
   {
     "id": "PICK-BOX-001",
-    "hash": "3eb2",
+    "hash": "2a0f",
     "feature": "PICK",
     "spec_path": "input.feature",
     "rule_id": "R5",
@@ -1371,7 +1371,7 @@
   },
   {
     "id": "PICK-MAIL-001",
-    "hash": "6d9a",
+    "hash": "4a01",
     "feature": "PICK",
     "spec_path": "input.feature",
     "rule_id": "R6",
