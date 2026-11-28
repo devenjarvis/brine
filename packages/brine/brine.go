@@ -12,7 +12,7 @@ import (
 )
 
 // Version is the SDK's version, reported in each record's "sdk" field.
-const Version = "0.1.0"
+const Version = "0.1.1"
 
 // StepFunc is a step's code. It gets the step: its values, and the assertions that count.
 type StepFunc func(s *Step)
