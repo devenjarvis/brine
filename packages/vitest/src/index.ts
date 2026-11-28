@@ -1,5 +1,5 @@
 /**
- * @brine/vitest: Given/When/Then for Vitest, driven by modules that
+ * brine-test: Given/When/Then for Vitest, driven by modules that
  * `brine gen ts` generates from a spec.
  *
  *   scenario(PICK_INV_002, '97c8', (s) => {
@@ -378,7 +378,7 @@ export function caseRecord(
 	return {
 		version: 1,
 		run,
-		sdk: '@brine/vitest 0.1.0',
+		sdk: 'brine-test/vitest 0.1.0',
 		case: `${example.id}${row?.id ?? ''}`,
 		example: example.id,
 		row: row?.id ?? null,

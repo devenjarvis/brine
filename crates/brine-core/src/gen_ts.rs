@@ -4,7 +4,7 @@ use crate::resolve::{Resolved, ResolvedStep};
 use crate::values::Value;
 use serde_json::{json, Value as J};
 
-pub const SDK_PACKAGE: &str = "@brine/vitest";
+pub const SDK_PACKAGE: &str = "brine-test";
 
 /// `PICK-SEAT-001` -> `PICK_SEAT_001`
 pub fn const_name(id: &str) -> String {

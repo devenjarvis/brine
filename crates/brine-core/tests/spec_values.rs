@@ -5,7 +5,7 @@
 //! never produces the expected side.
 
 use brine_core::values::{extract, Value};
-use brine_test::{scenario, scenario_rows, Step, Steps};
+use brine::{scenario, scenario_rows, Step, Steps};
 
 include!("../../../specs/values.gen.rs");
 

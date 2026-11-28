@@ -12,7 +12,7 @@ follow the rest of `CLAUDE.md` for how code is written here.
   were given, and the repo checks pass.
 - Read the spec (`brine checklist <IDs>`) so you know the rules, not just
   the tests.
-- Never edit `specs/**`, generated modules (`*.gen.ts`, `*.gen.rs`),
+- Never edit `specs/**`, generated modules (`*.gen.ts`, `*.gen.rs`, `*.gen.go`),
   `brine.toml`, `brine.seals.json`, any test file listed in
   `brine.seals.json`, or anything else the notes protect. Never run
   `brine seal`. The gate reports an edited sealed file as `modified`, and when

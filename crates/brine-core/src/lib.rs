@@ -7,6 +7,7 @@ pub mod checklist;
 pub mod config;
 pub mod fmt;
 pub mod gate;
+pub mod gen_go;
 pub mod gen_rust;
 pub mod gen_ts;
 pub mod hash;

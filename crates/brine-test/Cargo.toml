@@ -6,3 +6,7 @@ edition.workspace = true
 license.workspace = true
 
 [dependencies]
+
+# Published as `brine-test`; tests write `use brine::...` (the same name as the other SDKs).
+[lib]
+name = "brine"

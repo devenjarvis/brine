@@ -3,7 +3,7 @@
 //!
 //! ```ignore
 //! include!("../../../specs/booking.gen.rs"); // defines `mod pick`
-//! use brine_test::{scenario, Steps};
+//! use brine::{scenario, Steps};
 //!
 //! #[test]
 //! fn pick_inv_002() {

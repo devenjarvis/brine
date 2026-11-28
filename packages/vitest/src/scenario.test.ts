@@ -120,7 +120,7 @@ describe('results records', () => {
 		expect({ ...r, at: 0 }).toEqual({
 			version: 1,
 			run: 'run-7',
-			sdk: '@brine/vitest 0.1.0',
+			sdk: 'brine-test/vitest 0.1.0',
 			case: 'SHOP-001',
 			example: 'SHOP-001',
 			row: null,
