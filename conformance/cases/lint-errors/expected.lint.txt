@@ -1,5 +1,6 @@
 input.feature:5: error E004: hedging word `should` in rule R1
 input.feature:7: error E007: SHOP-CART-001 has no `Then`
+input.feature:8: error E015: `{` or `}` in a step: tests name the step's values with `{name}`, so step text can't contain braces
 input.feature:12: error E001: duplicate ID SHOP-CART-001 (also input.feature:7)
 input.feature:12: error E008: unknown layer `web` (exemplar.toml has: unit, api, ui, e2e)
 input.feature:12: error E005: placeholder <count> outside a Scenario Outline

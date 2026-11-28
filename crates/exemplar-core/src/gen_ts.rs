@@ -23,7 +23,16 @@ fn steps_json(steps: &[ResolvedStep]) -> J {
     J::Array(
         steps
             .iter()
-            .map(|s| json!({ "keyword": s.keyword, "text": s.text, "values": s.values.iter().map(Value::to_json).collect::<Vec<_>>() }))
+            .map(|s| {
+                let slots: Vec<J> = s.slots.iter().map(|x| json!({ "value": x.value.to_json(), "reads": x.reads })).collect();
+                json!({
+                    "keyword": s.keyword,
+                    "text": s.text,
+                    "values": s.values.iter().map(Value::to_json).collect::<Vec<_>>(),
+                    "pattern": s.pattern,
+                    "slots": slots,
+                })
+            })
             .collect(),
     )
 }

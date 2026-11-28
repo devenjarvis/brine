@@ -567,11 +567,13 @@ fn the_rust_sdk_writes_records_core_reads() {
     let runner = Runner { results_dir: Some(dir.clone()), run_id: Some("r9".into()) };
     let steps = |row: &'static exemplar_test::RowSpec| {
         Steps::new(())
-            .given(|_, _| {})
-            .and(|_, _| {})
-            .and(|_, _| {})
-            .when(|_, _| {})
-            .then(move |_, s| s.assert(!s.time(0).is_empty() && !row.str("bookable").is_empty(), "a slot"))
+            .given("pickup hours on Mondays from {open} to {close} with {minutes}-minute slots", |_, _| {})
+            .and("a lead time of {hours} hours", |_, _| {})
+            .and("troop time now is {now} on {date}", |_, _| {})
+            .when("the slots for {date} are listed", |_, _| {})
+            .then("the {slot} slot is {bookable}", move |_, s| {
+                s.assert(!s.time("slot").is_empty() && !row.str("bookable").is_empty(), "a slot")
+            })
     };
     runner.run_rows(&booking::pick::PICK_LEAD_001, "07b5", steps);
     let mut records = vec![];

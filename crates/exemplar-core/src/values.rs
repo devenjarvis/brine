@@ -73,6 +73,12 @@ fn money_cents(raw: &str) -> i64 {
 
 /// Every typed value in `text`, in order.
 pub fn extract(text: &str) -> Vec<Value> {
+    extract_spans(text).into_iter().map(|(_, v)| v).collect()
+}
+
+/// Every typed value in `text`, in order, with the byte range of the literal it was read from
+/// (a `"quoted"` string's range includes its quotes; a hyphen read as a hyphen is left out).
+pub fn extract_spans(text: &str) -> Vec<(std::ops::Range<usize>, Value)> {
     value_re()
         .captures_iter(text)
         .map(|c| {
@@ -80,13 +86,18 @@ pub fn extract(text: &str) -> Vec<Value> {
             let hyphen = |start: usize| {
                 text[..start].chars().next_back().is_some_and(|p| p.is_alphanumeric() || p == '_')
             };
-            let unsigned = |g: regex::Match| -> String {
+            let whole = c.get(0).unwrap();
+            let mut range = whole.range();
+            let mut unsigned = |g: regex::Match| -> String {
                 match g.as_str().strip_prefix('-') {
-                    Some(rest) if hyphen(g.start()) => rest.to_string(),
+                    Some(rest) if hyphen(g.start()) => {
+                        range.start = g.start() + 1;
+                        rest.to_string()
+                    }
                     _ => g.as_str().to_string(),
                 }
             };
-            if let Some(q) = c.name("q") {
+            let value = if let Some(q) = c.name("q") {
                 Value::String(q.as_str().to_string())
             } else if let Some(m) = c.name("m") {
                 Value::Money(money_cents(&unsigned(m)))
@@ -96,7 +107,8 @@ pub fn extract(text: &str) -> Vec<Value> {
                 Value::Time(t.as_str().to_string())
             } else {
                 Value::Number(unsigned(c.name("n").unwrap()).replace(',', "").parse().unwrap_or(0.0))
-            }
+            };
+            (range, value)
         })
         .collect()
 }
@@ -159,6 +171,13 @@ mod tests {
         assert_eq!(extract("1, 2"), vec![Value::Number(1.0), Value::Number(2.0)]);
         assert_eq!(extract("1,23"), vec![Value::Number(1.0), Value::Number(23.0)]);
         assert_eq!(extract("09:00, 10:00"), vec![Value::Time("09:00".into()), Value::Time("10:00".into())]);
+    }
+
+    #[test]
+    fn spans_cover_each_literal() {
+        let text = r#"the 10:00 slot has 2 seats for "Pat" at a 60-minute $5-$8"#;
+        let spans: Vec<&str> = extract_spans(text).into_iter().map(|(r, _)| &text[r]).collect();
+        assert_eq!(spans, vec!["10:00", "2", "\"Pat\"", "60", "$5", "$8"]);
     }
 
     #[test]

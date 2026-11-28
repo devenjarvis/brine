@@ -8,10 +8,10 @@
 //! #[test]
 //! fn pick_inv_002() {
 //!     scenario(&pick::PICK_INV_002, "85fe", Steps::new(Troop::default())
-//!         .given(|t, s| t.set_on_hand("Samoas", s.int(0)))
-//!         .when(|t, s| t.res = Some(t.book(s.int(0))))
-//!         .then(|t, s| s.assert_eq(t.status(), "pending"))
-//!         .and(|t, s| s.assert_eq(t.on_hand("Samoas"), s.int(0))));
+//!         .given("the troop has {boxes} Samoas on hand", |t, s| t.set_on_hand("Samoas", s.int("boxes")))
+//!         .when("a parent books {boxes} Samoas", |t, s| t.res = Some(t.book(s.int("boxes"))))
+//!         .then("the booking is {status}", |t, s| s.assert_eq(t.status(), s.str("status")))
+//!         .and("the troop has {left} Samoas on hand", |t, s| s.assert_eq(t.on_hand("Samoas"), s.int("left"))));
 //! }
 //! ```
 //!
@@ -19,6 +19,11 @@
 //!   order, and gets the world (`&mut W`) and that step (`&Step`: its typed
 //!   values, and the assertions). Calling them out of order, or leaving a step
 //!   unwritten, fails the test: a test can't silently skip the Then.
+//! - The first argument is the step's own words, with `{name}` where the spec
+//!   has a typed value (or, in a Scenario Outline, a `<placeholder>`). They must
+//!   match the spec's step, so the test reads like the spec and can't drift from
+//!   it; a reworded step fails the test until it is reviewed. The accessors read
+//!   a value by its name (`s.int("boxes")`) or by its index (`s.int(0)`).
 //! - The second argument pins the spec version the test was written against
 //!   (the hash `exemplar show` / `exemplar scaffold` print). A pin that is not
 //!   the spec's current hash fails the test, and the gate reports it `stale`,
@@ -47,8 +52,8 @@
 pub mod spec;
 mod step;
 
-pub use spec::{ExampleSpec, Keyword, RowSpec, RuleSpec, StepSpec, Value};
-pub use step::Step;
+pub use spec::{ExampleSpec, Keyword, RowSpec, RuleSpec, SlotSpec, StepSpec, Value};
+pub use step::{Key, Step};
 
 use std::panic::{self, AssertUnwindSafe, Location};
 use std::path::{Path, PathBuf};
@@ -60,7 +65,7 @@ type StepFn<'a, W> = Box<dyn FnOnce(&mut W, &Step) + 'a>;
 #[must_use = "pass the steps to scenario() or return them from scenario_rows()"]
 pub struct Steps<'a, W> {
     world: W,
-    fns: Vec<(Keyword, StepFn<'a, W>)>,
+    fns: Vec<(Keyword, &'a str, StepFn<'a, W>)>,
 }
 
 impl<'a, W> Steps<'a, W> {
@@ -69,25 +74,26 @@ impl<'a, W> Steps<'a, W> {
         Steps { world, fns: vec![] }
     }
 
-    fn push(mut self, k: Keyword, f: impl FnOnce(&mut W, &Step) + 'a) -> Self {
-        self.fns.push((k, Box::new(f)));
+    fn push(mut self, k: Keyword, text: &'a str, f: impl FnOnce(&mut W, &Step) + 'a) -> Self {
+        self.fns.push((k, text, Box::new(f)));
         self
     }
 
-    pub fn given(self, f: impl FnOnce(&mut W, &Step) + 'a) -> Self {
-        self.push(Keyword::Given, f)
+    /// `text`: the step's words, with a `{name}` for each value (see the crate docs).
+    pub fn given(self, text: &'a str, f: impl FnOnce(&mut W, &Step) + 'a) -> Self {
+        self.push(Keyword::Given, text, f)
     }
-    pub fn when(self, f: impl FnOnce(&mut W, &Step) + 'a) -> Self {
-        self.push(Keyword::When, f)
+    pub fn when(self, text: &'a str, f: impl FnOnce(&mut W, &Step) + 'a) -> Self {
+        self.push(Keyword::When, text, f)
     }
-    pub fn then(self, f: impl FnOnce(&mut W, &Step) + 'a) -> Self {
-        self.push(Keyword::Then, f)
+    pub fn then(self, text: &'a str, f: impl FnOnce(&mut W, &Step) + 'a) -> Self {
+        self.push(Keyword::Then, text, f)
     }
-    pub fn and(self, f: impl FnOnce(&mut W, &Step) + 'a) -> Self {
-        self.push(Keyword::And, f)
+    pub fn and(self, text: &'a str, f: impl FnOnce(&mut W, &Step) + 'a) -> Self {
+        self.push(Keyword::And, text, f)
     }
-    pub fn but(self, f: impl FnOnce(&mut W, &Step) + 'a) -> Self {
-        self.push(Keyword::But, f)
+    pub fn but(self, text: &'a str, f: impl FnOnce(&mut W, &Step) + 'a) -> Self {
+        self.push(Keyword::But, text, f)
     }
 }
 
@@ -299,8 +305,9 @@ fn run_case<W>(
             ),
         );
     }
-    // Bind: the step functions must match the spec's steps one for one.
-    for (i, (k, _)) in steps.fns.iter().enumerate() {
+    // Bind: the step functions must match the spec's steps one for one, keyword and words.
+    let mut names = vec![];
+    for (i, (k, text, _)) in steps.fns.iter().enumerate() {
         match spec_steps.get(i) {
             None => {
                 return fail(
@@ -325,7 +332,10 @@ fn run_case<W>(
                     ),
                 )
             }
-            Some(_) => {}
+            Some(s) => match spec::check_step_text(s, i, text) {
+                Ok(n) => names.push(n),
+                Err(e) => return fail(name, e),
+            },
         }
     }
     if steps.fns.len() < spec_steps.len() {
@@ -340,11 +350,11 @@ fn run_case<W>(
     let Steps { mut world, fns } = steps;
     let mut facts = vec![];
     let mut seen_then = false;
-    for (i, (_, f)) in fns.into_iter().enumerate() {
+    for (i, ((_, _, f), names)) in fns.into_iter().zip(names).enumerate() {
         let spec = &spec_steps[i];
         seen_then |= spec.keyword == Keyword::Then;
         let outcome = seen_then;
-        let step = Step::new(spec);
+        let step = Step::new(spec, names);
         let label = format!("{} {}", spec.keyword.as_str().to_uppercase(), spec.text);
         let result = panic::catch_unwind(AssertUnwindSafe(|| f(&mut world, &step)));
         let error = match result {

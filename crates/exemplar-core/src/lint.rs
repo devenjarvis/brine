@@ -222,6 +222,17 @@ pub fn lint_with(specs: &[Spec], known_layers: &[String], opts: Options) -> Vec<
                 }
                 let mut after_then = false;
                 for s in &ex.steps {
+                    // Tests write each step's words with `{name}` for its values, so a brace in the
+                    // spec's own words would be ambiguous.
+                    if s.text.contains(['{', '}']) {
+                        push(
+                            "E015",
+                            Severity::Error,
+                            s.line,
+                            "`{` or `}` in a step: tests name the step's values with `{name}`, so step text can't contain braces"
+                                .into(),
+                        );
+                    }
                     if s.keyword == Keyword::Then {
                         after_then = true;
                     }
@@ -340,6 +351,13 @@ mod tests {
         for bad in ["may be \"pending\"", "is \"pending\". May the booking close", "May the booking close at 10:00", "May is \"pending\""] {
             assert_eq!(codes(&OK.replace("is \"pending\"", bad)), vec!["E004"], "{bad}");
         }
+    }
+
+    #[test]
+    fn braces_in_a_step_are_an_error() {
+        assert_eq!(codes(&OK.replace("is \"pending\"", "is \"pending\" {soon}")), vec!["E015"]);
+        // Inside quotes too: the test's text is the step's text, quotes and all.
+        assert_eq!(codes(&OK.replace("is \"pending\"", "is \"{pending}\"")), vec!["E015"]);
     }
 
     #[test]
